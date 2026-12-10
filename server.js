@@ -219,6 +219,7 @@ function guardarPedido(pedido) {
 
 const sync = crearSync({
   dataDir: DATA_DIR,
+  urlPorDefecto: 'https://rwoioajzmkjtaveosgyh.supabase.co',
   getDB: () => DB,
   guardarLocal: guardarArchivoLocal,
   // Pedidos que llegan desde otro equipo (ej. menú web en la nube)
@@ -564,6 +565,34 @@ app.get('/api/admin/backup', (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Content-Disposition', `attachment; filename=Backup_Ary_La_Arepa_${new Date().toISOString().split('T')[0]}.json`);
   res.json(DB);
+});
+
+// IMPORTAR PEDIDOS RECUPERADOS: agrega pedidos sin borrar nada (los repetidos se saltan)
+app.post('/api/admin/importar-pedidos', (req, res) => {
+  const lista = req.body && Array.isArray(req.body.pedidos) ? req.body.pedidos : null;
+  if (!lista || lista.length === 0) return res.status(400).json({ ok: false, error: 'El archivo no tiene pedidos para importar' });
+
+  const agregados = [], repetidos = [];
+  for (const p of lista) {
+    const valido = p && p.id && p.numero && Array.isArray(p.items) && Number.isFinite(Number(p.total));
+    if (!valido) return res.status(400).json({ ok: false, error: `Pedido inválido en el archivo: ${p && p.numero}` });
+    if (DB.pedidos.some(x => x.id === p.id)) { repetidos.push(p.numero); continue; }
+    const nuevo = { ...p, total: Number(p.total), subtotal: Number(p.subtotal) || 0, timestamp: Number(p.timestamp) || Date.now() };
+    DB.pedidos.push(nuevo);
+    agregados.push(nuevo);
+  }
+
+  if (agregados.length) {
+    DB.pedidos.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+    guardarArchivoLocal();
+    agregados.forEach(p => sync.marcarPedido(p.id));
+  }
+  res.json({
+    ok: true,
+    agregados: agregados.length,
+    repetidos: repetidos.length,
+    totalAgregado: agregados.reduce((a, p) => a + p.total, 0)
+  });
 });
 
 app.post('/api/admin/restore', (req, res) => {

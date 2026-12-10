@@ -24,7 +24,7 @@ const CLAVES_CONFIG = [
 
 const COLUMNAS_OPCIONALES = ['nota_general', 'editado'];
 
-function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActualizado, log = console.log }) {
+function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActualizado, urlPorDefecto = '', log = console.log }) {
   const ARCHIVO_COLA = path.join(dataDir, 'sync-pendiente.json');
   const ARCHIVO_CONFIG = path.join(dataDir, 'config.json');
 
@@ -40,13 +40,15 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
   } catch (e) { log('⚠️ No se pudo leer config.json:', e.message); }
 
   // Las variables de entorno tienen prioridad (útil en el servidor en la nube)
-  const url = () => String(process.env.SUPABASE_URL || config.supabaseUrl || '').trim().replace(/\/+$/, '');
+  // Si solo se definió la clave (como en la versión anterior), se usa la URL del proyecto de siempre
+  const url = () => String(process.env.SUPABASE_URL || config.supabaseUrl || urlPorDefecto || '').trim().replace(/\/+$/, '');
   const key = () => String(process.env.SUPABASE_KEY || config.supabaseKey || '').trim();
   const configurado = () => Boolean(url() && key() && !key().includes('PEGA_AQUI'));
 
   const estado = { enLinea: false, sincronizando: false, ultimoError: '', ultimoIntento: null };
   let temporizador = null;
   let intervalo = null;
+  let historialCompleto = false; // se descarga todo una vez cada vez que arranca el programa
 
   function guardarCola() {
     try { fs.writeFileSync(ARCHIVO_COLA, JSON.stringify(cola, null, 2)); }
@@ -220,11 +222,23 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
     return cambio;
   }
 
-  async function bajarPedidos() {
-    // Pedidos de los últimos 3 días (suficiente para turnos y cocina)
-    const desde = Date.now() - 3 * 24 * 60 * 60 * 1000;
-    const filas = await llamar('GET', `pedidos?select=*&timestamp=gte.${desde}&order=timestamp.desc&limit=1000`);
-    if (!Array.isArray(filas)) return false;
+  async function bajarPedidos(completo) {
+    let filas = [];
+    if (completo) {
+      // Todo el historial, por páginas de 1000 (al arrancar el programa).
+      // En servidores como Render el disco se borra al reiniciar: así se recupera todo.
+      for (let offset = 0; ; offset += 1000) {
+        const pagina = await llamar('GET', `pedidos?select=*&order=timestamp.desc&limit=1000&offset=${offset}`);
+        if (!Array.isArray(pagina)) break;
+        filas = filas.concat(pagina);
+        if (pagina.length < 1000) break;
+      }
+    } else {
+      // Después, solo los últimos 3 días (suficiente para turnos y cocina)
+      const desde = Date.now() - 3 * 24 * 60 * 60 * 1000;
+      filas = await llamar('GET', `pedidos?select=*&timestamp=gte.${desde}&order=timestamp.desc&limit=1000`);
+      if (!Array.isArray(filas)) return false;
+    }
     const DB = getDB();
     let cambio = false;
 
@@ -277,7 +291,8 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
       await subirConfig();
       await subirPedidos();
       cambioLocal = (await bajarConfig()) || cambioLocal;
-      cambioLocal = (await bajarPedidos()) || cambioLocal;
+      cambioLocal = (await bajarPedidos(!historialCompleto)) || cambioLocal;
+      historialCompleto = true;
       if (cambioLocal) guardarLocal();
 
       if (!estado.enLinea) log('✓ Conectado a la nube. Datos sincronizados.');

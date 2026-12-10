@@ -599,6 +599,22 @@
               </label>
             </div>
           </div>
+
+          <div class="bg-neutral-950 border border-green-800/60 p-5 rounded-2xl space-y-3">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 bg-green-950 text-green-400 rounded-xl flex items-center justify-center text-xl font-bold flex-shrink-0">
+                <i class="fa-solid fa-file-circle-plus"></i>
+              </div>
+              <div>
+                <h3 class="font-black text-white text-sm">Importar Pedidos Recuperados</h3>
+                <p class="text-xs text-stone-400">Agrega pedidos desde un archivo de recuperación <b>sin borrar</b> nada de lo que ya existe. Los pedidos que ya estén se saltan.</p>
+              </div>
+            </div>
+            <label class="block w-full md:w-auto md:inline-block bg-green-600 hover:bg-green-500 text-black px-5 py-3 rounded-xl font-black text-xs uppercase text-center cursor-pointer transition shadow">
+              <i class="fa-solid fa-file-import mr-1"></i> Seleccionar archivo de pedidos
+              <input type="file" accept=".json" onchange="importarPedidosDesdeArchivo(event)" class="hidden">
+            </label>
+          </div>
         </div>
       </section>
 
@@ -1356,6 +1372,7 @@
                 </div>
               ` : ''}
               ${p.editado ? `<div class="text-[10px] text-stone-500 italic">✎ Editado el ${new Date(p.editado.fecha).toLocaleString('es-CO')}</div>` : ''}
+              ${p.restaurado ? `<div class="text-[10px] text-sky-400 italic">♻️ Pedido recuperado de ${p.restaurado.desde || 'un archivo'}${p.restaurado.horaAproximada ? ' (hora aproximada)' : ''}</div>` : ''}
 
               <div class="border-t border-stone-800 pt-2 flex flex-wrap justify-between text-[11px] text-stone-400">
                 <span>Subtotal: $${(p.subtotal || 0).toLocaleString()}</span>
@@ -2214,6 +2231,37 @@
       const res = await fetch('/api/admin/cambiar-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pinActual, nuevoPin }) });
       const data = await res.json();
       if (data.ok) { alert('✓ PIN cambiado'); cerrarModalCambiarPin(); } else alert(data.error);
+    }
+
+    // ==========================================
+    // IMPORTAR PEDIDOS RECUPERADOS (sin borrar nada)
+    // ==========================================
+    function importarPedidosDesdeArchivo(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        let datos;
+        try { datos = JSON.parse(e.target.result); } catch (err) { return alert('El archivo no es válido.'); }
+        const pedidos = Array.isArray(datos) ? datos : (datos.pedidos || []);
+        if (!pedidos.length) return alert('El archivo no tiene pedidos.');
+        const total = pedidos.reduce((a, p) => a + (Number(p.total) || 0), 0);
+        const fechas = [...new Set(pedidos.map(p => p.fecha).filter(Boolean))].join(', ');
+        if (!confirm(`Se van a agregar ${pedidos.length} pedidos (${fechas || 'sin fecha'}) por un total de $${total.toLocaleString('es-CO')}.\n\nNo se borra ningún pedido existente. ¿Continuar?`)) return;
+
+        const res = await fetch('/api/admin/importar-pedidos', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pedidos })
+        });
+        const r = await res.json();
+        if (!r.ok) return alert(r.error || 'No se pudo importar.');
+        alert(`✓ ${r.agregados} pedidos importados por $${(r.totalAgregado || 0).toLocaleString('es-CO')}.` +
+          (r.repetidos ? `\n${r.repetidos} ya existían y se saltaron.` : '') +
+          `\n\nYa aparecen en Historial de Pedidos y en Ventas & Métricas.`);
+        await cargarDatosBase();
+      };
+      reader.readAsText(file);
     }
 
     // ==========================================
