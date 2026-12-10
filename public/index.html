@@ -262,7 +262,7 @@
       <!-- Resumen -->
       <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3.5 space-y-1.5 text-xs sm:text-sm">
         <div class="flex justify-between text-stone-400"><span>Subtotal arepas:</span><span id="res-subtotal">$0</span></div>
-        <div class="flex justify-between text-stone-400" id="row-envio"><span>Costo Domicilio:</span><span id="res-envio">$0</span></div>
+        <div class="hidden flex justify-between text-stone-400" id="row-envio"><span>Costo Domicilio:</span><span id="res-envio">$0</span></div>
         <div class="flex justify-between text-emerald-400 font-bold hidden" id="row-descuento">
           <span>Descuento aplicado:</span><span id="res-descuento">-$0</span>
         </div>
@@ -488,7 +488,7 @@
 
     function renderBarrios() {
       const sel = document.getElementById('cli-barrio');
-      if (DATA.barrios) sel.innerHTML = DATA.barrios.map(b => `<option value="${b.costo}">${b.nombre} (+$${b.costo.toLocaleString()})</option>`).join('');
+      if (DATA.barrios) sel.innerHTML = DATA.barrios.map(b => `<option value="${b.nombre}">${b.nombre}</option>`).join('');
     }
 
     // MODAL DE PERSONALIZACIÓN CON EXTRAS AMPLIADOS
@@ -691,7 +691,7 @@
 
     function calcularTotales() {
       const subtotal = carrito.reduce((acc, i) => acc + i.precio, 0);
-      const envio = (modalidadActual === 'Domicilio' && !mesaDetectada) ? parseInt(document.getElementById('cli-barrio').value || 0) : 0;
+      const envio = 0; // Sin cobro de domicilio
       const total = Math.max(0, subtotal + envio - descuentoTotal);
 
       document.getElementById('res-subtotal').innerText = `$${subtotal.toLocaleString()}`;
@@ -731,7 +731,7 @@
 
       const selBarrio = document.getElementById('cli-barrio');
       const subtotal = carrito.reduce((acc, i) => acc + i.precio, 0);
-      const envio = esDomicilio ? parseInt(selBarrio.value || 0) : 0;
+      const envio = 0; // Sin cobro de domicilio
       const total = Math.max(0, subtotal + envio - descuentoTotal);
 
       // Feedback visual
@@ -804,7 +804,7 @@
       document.getElementById('vista-checkout').classList.add('hidden');
 
       const subtotal = carrito.reduce((acc, i) => acc + i.precio, 0);
-      const envio = (modalidadActual === 'Domicilio' && !mesaDetectada) ? parseInt(document.getElementById('cli-barrio').value || 0) : 0;
+      const envio = 0; // Sin cobro de domicilio
       const total = Math.max(0, subtotal + envio - descuentoTotal);
 
       if (metodoPago.includes('Bre-B') || metodoPago.includes('Nequi')) {

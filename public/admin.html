@@ -191,6 +191,14 @@
           </div>
         </div>
 
+        <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl">
+          <h3 class="font-black text-yellow-400 text-sm mb-1 flex items-center gap-2">
+            <i class="fa-solid fa-ranking-star"></i> Ranking de Arepas Más Vendidas (Unidades)
+          </h3>
+          <p class="text-[11px] text-stone-400 mb-4">Según el periodo seleccionado arriba. No incluye pedidos cancelados.</p>
+          <div id="box-chart-top-arepas" class="h-72"><canvas id="chart-top-arepas"></canvas></div>
+        </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl">
             <h3 class="font-black text-sky-400 text-sm mb-4 flex items-center gap-2">
@@ -725,6 +733,92 @@
     </div>
   </div>
 
+  <!-- Modal Crear / Editar Cajero -->
+  <div id="modal-usuario" class="fixed inset-0 z-50 bg-black/90 hidden flex items-center justify-center p-4">
+    <div class="bg-neutral-900 border-2 border-yellow-500 rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center border-b border-stone-800 pb-2">
+        <h3 class="font-black text-yellow-400 text-base flex items-center gap-2" id="modal-usuario-titulo">
+          <i class="fa-solid fa-user-plus"></i> Nuevo Cajero
+        </h3>
+        <button onclick="cerrarModalUsuario()" class="text-stone-400 hover:text-white font-bold text-lg">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-stone-300 mb-1">Nombre completo *</label>
+          <input type="text" id="usr-nombre" placeholder="Ej: Laura Gómez" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white font-bold">
+        </div>
+        <div id="box-usr-usuario">
+          <label class="block font-bold text-stone-300 mb-1">Usuario para ingresar al POS *</label>
+          <input type="text" id="usr-usuario" placeholder="Ej: laura" autocomplete="off" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-yellow-400 font-mono">
+        </div>
+        <div>
+          <label class="block font-bold text-stone-300 mb-1" id="lbl-usr-clave">Contraseña (mínimo 4 caracteres) *</label>
+          <input type="password" id="usr-clave" placeholder="••••" autocomplete="new-password" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white font-mono tracking-widest">
+        </div>
+        <div>
+          <label class="block font-bold text-stone-300 mb-1">Confirmar contraseña *</label>
+          <input type="password" id="usr-clave2" placeholder="••••" autocomplete="new-password" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white font-mono tracking-widest">
+        </div>
+      </div>
+      <button onclick="guardarUsuario()" class="w-full bg-yellow-400 hover:bg-yellow-300 text-black py-3 rounded-xl font-black text-xs uppercase shadow-lg">
+        Guardar Cajero
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal Editar Pedido del Historial -->
+  <div id="modal-editar-pedido" class="fixed inset-0 z-50 bg-black/90 hidden flex items-center justify-center p-4">
+    <div class="bg-neutral-900 border-2 border-yellow-500 rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl max-h-[92vh] flex flex-col">
+      <div class="flex justify-between items-center border-b border-stone-800 pb-2 flex-shrink-0">
+        <h3 class="font-black text-yellow-400 text-base flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square"></i> <span id="edit-pedido-titulo">Editar Pedido</span>
+        </h3>
+        <button onclick="cerrarModalEditarPedido()" class="text-stone-400 hover:text-white font-bold text-lg">✕</button>
+      </div>
+
+      <div class="space-y-4 text-xs overflow-y-auto pr-1 flex-1 min-h-0">
+        <div>
+          <label class="block font-bold text-stone-300 mb-1">Medio de pago</label>
+          <select id="edit-metodo-pago" onchange="recalcularEdicionPedido()" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white font-bold">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Nequi / Bre-B">Nequi / Bre-B (QR)</option>
+            <option value="Transferencia">Transferencia</option>
+            <option value="Rappi">Rappi</option>
+            <option value="Pauta">Pauta ($0)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-bold text-stone-300 mb-1">Productos</label>
+          <div id="edit-lista-items" class="space-y-1.5"></div>
+          <div class="flex gap-2 mt-2">
+            <select id="edit-select-producto" class="flex-1 bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white"></select>
+            <button onclick="agregarItemEdicion()" class="bg-green-500 hover:bg-green-400 text-black px-4 rounded-xl font-black">+ Agregar</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-stone-300 mb-1">Nota general de la cuenta</label>
+          <textarea id="edit-nota-general" rows="2" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white resize-none"></textarea>
+        </div>
+
+        <div class="bg-neutral-950 border border-stone-800 rounded-xl p-3 space-y-1">
+          <div class="flex justify-between text-stone-400"><span>Subtotal:</span><span id="edit-subtotal">$0</span></div>
+          <div class="flex justify-between font-black text-white text-sm"><span>Nuevo total:</span><span id="edit-total" class="text-green-400">$0</span></div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 flex-shrink-0">
+        <button onclick="guardarEdicionPedido()" class="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black py-3 rounded-xl font-black text-xs uppercase shadow-lg">
+          Guardar Cambios
+        </button>
+        <button onclick="cerrarModalEditarPedido()" class="px-5 bg-neutral-800 hover:bg-neutral-700 text-stone-300 py-3 rounded-xl font-bold text-xs">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let currentPin = '';
     let DB_LOCAL = null;
@@ -1173,9 +1267,14 @@
             <div class="bg-neutral-950 border border-stone-800 rounded-xl p-3.5 space-y-2 text-xs">
               <div class="text-[11px] font-black text-yellow-400 uppercase tracking-wider flex justify-between items-center">
                 <span>📋 Compra Completa en Texto:</span>
-                <button onclick="verComandaTextoModal('${p.id}')" class="text-stone-400 hover:text-white underline text-[10px]">
-                  Ver Comanda en Formato Plano
-                </button>
+                <span class="flex items-center gap-3">
+                  <button onclick="abrirModalEditarPedido('${p.id}')" class="bg-yellow-400 hover:bg-yellow-300 text-black px-2.5 py-1 rounded-lg text-[10px] font-black normal-case">
+                    <i class="fa-solid fa-pen-to-square"></i> Editar pago / productos
+                  </button>
+                  <button onclick="verComandaTextoModal('${p.id}')" class="text-stone-400 hover:text-white underline text-[10px]">
+                    Ver Comanda en Formato Plano
+                  </button>
+                </span>
               </div>
 
               <div class="space-y-1.5 divide-y divide-stone-900 pt-1">
@@ -1198,6 +1297,13 @@
                   </div>
                 `).join('')}
               </div>
+
+              ${p.notaGeneral ? `
+                <div class="bg-amber-950/40 border border-amber-700/50 rounded-lg p-2 text-[11px] text-amber-200">
+                  <span class="font-black text-amber-400">📝 Nota general:</span> ${p.notaGeneral}
+                </div>
+              ` : ''}
+              ${p.editado ? `<div class="text-[10px] text-stone-500 italic">✎ Editado el ${new Date(p.editado.fecha).toLocaleString('es-CO')}</div>` : ''}
 
               <div class="border-t border-stone-800 pt-2 flex flex-wrap justify-between text-[11px] text-stone-400">
                 <span>Subtotal: $${(p.subtotal || 0).toLocaleString()}</span>
@@ -1247,6 +1353,7 @@
         }
       });
 
+      if (p.notaGeneral) texto += `\nNOTA GENERAL: ${p.notaGeneral}\n`;
       texto += `\n----------------------------------------\n`;
       texto += `SUBTOTAL:  $${(p.subtotal || 0).toLocaleString()}\n`;
       texto += `DOMICILIO: $${(p.costoEnvio || 0).toLocaleString()}\n`;
@@ -1259,6 +1366,118 @@
     }
 
     function cerrarModalComandaTexto() { document.getElementById('modal-comanda-texto').classList.add('hidden'); }
+
+    // ==========================================
+    // EDITAR PEDIDO (MEDIO DE PAGO / PRODUCTOS / NOTA)
+    // ==========================================
+    let pedidoEnEdicion = null;
+    let itemsEdicion = [];
+
+    function catalogoParaEdicion() {
+      return [
+        ...(DB_LOCAL.productos || []).map(p => ({ id: p.id, nombre: p.nombre, precio: p.precio, grupo: 'Arepas' })),
+        ...(DB_LOCAL.bebidas || []).map(b => ({ id: b.id, nombre: b.nombre, precio: b.precio, grupo: 'Bebidas' })),
+        ...(DB_LOCAL.extras || []).map(e => ({ id: e.id, nombre: `Extra: ${e.nombre}`, precio: e.precio, grupo: 'Extras' }))
+      ];
+    }
+
+    function abrirModalEditarPedido(id) {
+      const p = todosLosPedidos.find(x => x.id === id);
+      if (!p) return;
+      pedidoEnEdicion = p;
+      itemsEdicion = JSON.parse(JSON.stringify(p.items || []));
+
+      document.getElementById('edit-pedido-titulo').innerText = `Editar Pedido ${p.numero}`;
+      const sel = document.getElementById('edit-metodo-pago');
+      // Si el pedido tiene un medio de pago que no está en la lista, agregarlo
+      if (p.metodoPago && !Array.from(sel.options).some(o => o.value === p.metodoPago)) {
+        sel.add(new Option(p.metodoPago, p.metodoPago));
+      }
+      sel.value = p.metodoPago || 'Efectivo';
+      document.getElementById('edit-nota-general').value = p.notaGeneral || '';
+
+      const catalogo = catalogoParaEdicion();
+      const grupos = ['Arepas', 'Bebidas', 'Extras'];
+      document.getElementById('edit-select-producto').innerHTML = grupos.map(g => `
+        <optgroup label="${g}">
+          ${catalogo.map((c, i) => c.grupo === g ? `<option value="${i}">${c.nombre} - $${(c.precio || 0).toLocaleString()}</option>` : '').join('')}
+        </optgroup>`).join('');
+
+      renderItemsEdicion();
+      document.getElementById('modal-editar-pedido').classList.remove('hidden');
+    }
+
+    function renderItemsEdicion() {
+      const box = document.getElementById('edit-lista-items');
+      if (itemsEdicion.length === 0) {
+        box.innerHTML = `<div class="text-stone-500 italic text-center py-3">Sin productos</div>`;
+      } else {
+        box.innerHTML = itemsEdicion.map((it, idx) => `
+          <div class="bg-neutral-950 border border-stone-800 rounded-xl p-2 flex justify-between items-center gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-white truncate">${it.nombre}</div>
+              ${it.extras && it.extras.length ? `<div class="text-[10px] text-yellow-400">+ ${it.extras.map(e => typeof e === 'object' ? e.nombre : e).join(', ')}</div>` : ''}
+              ${it.notas ? `<div class="text-[10px] text-stone-400 italic">* ${it.notas}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <span class="text-stone-400">$</span>
+              <input type="number" value="${it.precio || 0}" onchange="itemsEdicion[${idx}].precio = parseInt(this.value) || 0; recalcularEdicionPedido()" class="w-24 bg-neutral-800 border border-stone-700 p-1.5 rounded-lg text-yellow-400 font-black text-right">
+              <button onclick="quitarItemEdicion(${idx})" class="text-red-400 hover:text-red-300 px-1.5" title="Quitar"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </div>
+        `).join('');
+      }
+      recalcularEdicionPedido();
+    }
+
+    function agregarItemEdicion() {
+      const idx = parseInt(document.getElementById('edit-select-producto').value);
+      const c = catalogoParaEdicion()[idx];
+      if (!c) return;
+      itemsEdicion.push({ id: c.id, nombre: c.nombre, precio: c.precio, extras: [], notas: '' });
+      renderItemsEdicion();
+    }
+
+    function quitarItemEdicion(idx) {
+      itemsEdicion.splice(idx, 1);
+      renderItemsEdicion();
+    }
+
+    function recalcularEdicionPedido() {
+      if (!pedidoEnEdicion) return;
+      const subtotal = itemsEdicion.reduce((a, b) => a + (Number(b.precio) || 0), 0);
+      const metodo = document.getElementById('edit-metodo-pago').value;
+      const envio = Number(pedidoEnEdicion.costoEnvio) || 0;
+      const eraPauta = String(pedidoEnEdicion.metodoPago || '').includes('Pauta');
+      const desc = eraPauta ? 0 : Math.min(Number(pedidoEnEdicion.descuento) || 0, subtotal + envio);
+      const total = metodo.includes('Pauta') ? 0 : Math.max(0, subtotal + envio - desc);
+      document.getElementById('edit-subtotal').innerText = `$${subtotal.toLocaleString()}`;
+      document.getElementById('edit-total').innerText = `$${total.toLocaleString()}`;
+    }
+
+    function cerrarModalEditarPedido() {
+      document.getElementById('modal-editar-pedido').classList.add('hidden');
+      pedidoEnEdicion = null;
+    }
+
+    async function guardarEdicionPedido() {
+      if (!pedidoEnEdicion) return;
+      if (itemsEdicion.length === 0) return alert('El pedido debe tener al menos un producto.');
+      const res = await fetch(`/api/pedidos/${encodeURIComponent(pedidoEnEdicion.id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          metodoPago: document.getElementById('edit-metodo-pago').value,
+          items: itemsEdicion,
+          notaGeneral: document.getElementById('edit-nota-general').value
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) return alert(data.error || 'No se pudo guardar el pedido.');
+      cerrarModalEditarPedido();
+      await cargarYRenderizarHistorial();
+      alert(`✓ Pedido ${data.pedido.numero} actualizado. Nuevo total: $${(data.pedido.total || 0).toLocaleString()}`);
+    }
     function copiarComandaTexto() {
       const txt = document.getElementById('contenido-comanda-pre').innerText;
       navigator.clipboard.writeText(txt).then(() => alert('✓ Comanda copiada al portapapeles.'));
@@ -1320,7 +1539,7 @@
           const esBebida = (DB_LOCAL.bebidas || []).some(b => b.nombre.toLowerCase() === (it.nombre || '').toLowerCase());
           if (esBebida) {
             conteoBebidas[it.nombre] = (conteoBebidas[it.nombre] || 0) + 1;
-          } else {
+          } else if (esArepa(it)) {
             conteoProds[it.nombre] = (conteoProds[it.nombre] || 0) + 1;
           }
         });
@@ -1340,9 +1559,56 @@
       document.getElementById('kpi-pauta-count').innerText = `${countPautas} órdenes ($0 cobrado)`;
     }
 
-    let chartV = null, chartH = null, chartBeb = null, chartPag = null;
+    // Una arepa es un item cuyo nombre está en el menú de arepas (no extras ni bebidas)
+    function esArepa(it) {
+      const n = String(it && it.nombre || '').toLowerCase();
+      if (!n || n.startsWith('extra:')) return false;
+      return (DB_LOCAL.productos || []).some(p => String(p.nombre).toLowerCase() === n);
+    }
+
+    let chartV = null, chartH = null, chartBeb = null, chartPag = null, chartArepas = null;
+
+    function renderRankingArepas() {
+      const conteo = {};
+      // Todas las arepas del menú aparecen, aunque tengan 0 ventas
+      (DB_LOCAL.productos || []).forEach(p => conteo[p.nombre] = 0);
+      pedidosFiltrados.forEach(p => (p.items || []).forEach(it => {
+        if (!esArepa(it)) return;
+        const nombreMenu = DB_LOCAL.productos.find(x => String(x.nombre).toLowerCase() === it.nombre.toLowerCase()).nombre;
+        conteo[nombreMenu] = (conteo[nombreMenu] || 0) + 1;
+      }));
+      const orden = Object.entries(conteo).sort((a, b) => b[1] - a[1]);
+      const total = orden.reduce((a, b) => a + b[1], 0);
+
+      document.getElementById('box-chart-top-arepas').style.height = `${Math.max(220, orden.length * 38 + 40)}px`;
+      if (chartArepas) chartArepas.destroy();
+      chartArepas = new Chart(document.getElementById('chart-top-arepas').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: orden.map((x, i) => `${i + 1}. ${x[0]}`),
+          datasets: [{
+            label: 'Unidades',
+            data: orden.map(x => x[1]),
+            backgroundColor: orden.map((x, i) => i === 0 && x[1] > 0 ? '#facc15' : '#a16207'),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `${ctx.raw} unidades${total ? ` (${Math.round(ctx.raw * 100 / total)}%)` : ''}` } }
+          },
+          scales: { x: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Unidades vendidas' } } }
+        }
+      });
+    }
+
     function renderGraficas() {
       Chart.defaults.color = '#a8a29e';
+      renderRankingArepas();
 
       const ventasPorDia = {};
       pedidosFiltrados.forEach(p => {
@@ -1794,18 +2060,94 @@
       alert('Tarifas guardadas');
     }
 
+    // ==========================================
+    // CAJEROS POS
+    // ==========================================
+    let usuariosCache = [];
+    let usuarioEditandoId = null;
+
     async function cargarUsuarios() {
       const res = await fetch('/api/usuarios');
-      const usuarios = await res.json();
-      document.getElementById('tabla-usuarios').innerHTML = usuarios.map(u => `
+      usuariosCache = await res.json();
+      document.getElementById('tabla-usuarios').innerHTML = `
+        <tr class="text-[10px] uppercase text-stone-400 font-black bg-neutral-950">
+          <td class="p-3.5">Nombre</td><td class="p-3.5">Usuario</td><td class="p-3.5">Clave</td><td class="p-3.5">Rol</td><td class="p-3.5 text-center">Acciones</td>
+        </tr>` + usuariosCache.map(u => `
         <tr class="hover:bg-neutral-800/40 text-xs">
           <td class="p-3.5 font-bold text-white">${u.nombre}</td>
           <td class="p-3.5 text-yellow-400 font-mono">${u.usuario}</td>
           <td class="p-3.5 font-mono text-stone-300">••••</td>
           <td class="p-3.5">${u.rol}</td>
-          <td class="p-3.5 text-center">${u.rol !== 'ADMIN' ? `<button onclick="eliminarUsuario(${u.id}, '${u.nombre}')" class="text-red-400 p-1.5"><i class="fa-solid fa-trash-can"></i></button>` : 'Principal'}</td>
+          <td class="p-3.5 text-center whitespace-nowrap">${u.rol !== 'ADMIN' ? `
+            <button onclick="abrirModalEditarUsuario(${u.id})" class="text-yellow-400 hover:text-yellow-300 p-1.5" title="Cambiar contraseña"><i class="fa-solid fa-key"></i></button>
+            <button onclick="eliminarUsuario(${u.id})" class="text-red-400 hover:text-red-300 p-1.5" title="Eliminar"><i class="fa-solid fa-trash-can"></i></button>
+          ` : '<span class="text-stone-500">Principal (usa “Cambiar PIN”)</span>'}</td>
         </tr>
       `).join('');
+    }
+
+    function abrirModalCrearUsuario() {
+      usuarioEditandoId = null;
+      document.getElementById('modal-usuario-titulo').innerHTML = '<i class="fa-solid fa-user-plus"></i> Nuevo Cajero';
+      document.getElementById('box-usr-usuario').classList.remove('hidden');
+      document.getElementById('lbl-usr-clave').innerText = 'Contraseña (mínimo 4 caracteres) *';
+      ['usr-nombre', 'usr-usuario', 'usr-clave', 'usr-clave2'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('modal-usuario').classList.remove('hidden');
+      document.getElementById('usr-nombre').focus();
+    }
+
+    function abrirModalEditarUsuario(id) {
+      const u = usuariosCache.find(x => x.id === id);
+      if (!u) return;
+      usuarioEditandoId = id;
+      document.getElementById('modal-usuario-titulo').innerHTML = `<i class="fa-solid fa-key"></i> Editar ${u.usuario}`;
+      document.getElementById('box-usr-usuario').classList.add('hidden');
+      document.getElementById('lbl-usr-clave').innerText = 'Nueva contraseña (déjala vacía para no cambiarla)';
+      document.getElementById('usr-nombre').value = u.nombre;
+      ['usr-clave', 'usr-clave2'].forEach(i => document.getElementById(i).value = '');
+      document.getElementById('modal-usuario').classList.remove('hidden');
+    }
+
+    function cerrarModalUsuario() { document.getElementById('modal-usuario').classList.add('hidden'); }
+
+    async function guardarUsuario() {
+      const nombre = document.getElementById('usr-nombre').value.trim();
+      const usuario = document.getElementById('usr-usuario').value.trim();
+      const clave = document.getElementById('usr-clave').value.trim();
+      const clave2 = document.getElementById('usr-clave2').value.trim();
+
+      if (!nombre) return alert('Escribe el nombre del cajero.');
+      if (clave !== clave2) return alert('Las contraseñas no coinciden.');
+
+      let res;
+      if (usuarioEditandoId) {
+        if (clave && clave.length < 4) return alert('La contraseña debe tener mínimo 4 caracteres.');
+        res = await fetch(`/api/usuarios/${usuarioEditandoId}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre, clave })
+        });
+      } else {
+        if (!usuario) return alert('Escribe el usuario con el que va a ingresar al POS.');
+        if (clave.length < 4) return alert('La contraseña debe tener mínimo 4 caracteres.');
+        res = await fetch('/api/usuarios', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre, usuario, clave })
+        });
+      }
+      const data = await res.json();
+      if (!data.ok) return alert(data.error || 'No se pudo guardar el cajero.');
+      cerrarModalUsuario();
+      await cargarUsuarios();
+      alert(usuarioEditandoId ? '✓ Cajero actualizado.' : `✓ Cajero creado. Ya puede ingresar al POS con el usuario "${data.usuario.usuario}".`);
+    }
+
+    async function eliminarUsuario(id) {
+      const u = usuariosCache.find(x => x.id === id);
+      if (!u || !confirm(`¿Eliminar el cajero ${u.nombre} (${u.usuario})?`)) return;
+      const res = await fetch(`/api/usuarios/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!data.ok) return alert(data.error || 'No se pudo eliminar.');
+      cargarUsuarios();
     }
 
     function abrirModalCambiarPin() { document.getElementById('modal-cambiar-pin').classList.remove('hidden'); }

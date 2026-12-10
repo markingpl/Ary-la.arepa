@@ -36,7 +36,11 @@ if (createClient && SUPABASE_URL && SUPABASE_KEY && !SUPABASE_KEY.includes('PEGA
   }
 }
 
-const DATA_FILE = path.join(__dirname, 'data.json');
+// En la app instalada (Electron) la carpeta del programa es de solo lectura,
+// por eso main.js indica una carpeta de datos del usuario con ARY_DATA_DIR.
+const DATA_DIR = process.env.ARY_DATA_DIR || __dirname;
+try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) {}
+const DATA_FILE = path.join(DATA_DIR, 'data.json');
 
 const DB_DEFAULT = {
   info: {
@@ -186,14 +190,18 @@ if (!DB.nomina) DB.nomina = DB_DEFAULT.nomina;
 function guardarDB(claveModificada = null) {
   try {
     fs.writeFileSync(DATA_FILE, JSON.stringify(DB, null, 2));
-  } catch (err) {}
+  } catch (err) {
+    console.error('⚠️ No se pudo guardar data.json:', err.message);
+  }
 
   if (supabase && claveModificada && DB[claveModificada]) {
-    supabase.from('configuracion').upsert({
-      clave: claveModificada,
-      datos: DB[claveModificada],
-      updated_at: new Date().toISOString()
-    }).catch(() => {});
+    try {
+      supabase.from('configuracion').upsert({
+        clave: claveModificada,
+        datos: DB[claveModificada],
+        updated_at: new Date().toISOString()
+      }).then(null, () => {});
+    } catch (e) {}
   }
 }
 
@@ -275,7 +283,7 @@ function descontarInventarioPorPedido(items, modalidad) {
       });
     }
 
-    const bebidaInsumo = DB.inventario.find(i => (i.nombre || '').toLowerCase().includes((item.nombre || '').toLowerCase()));
+    const bebidaInsumo = DB.inventario.find(i => (i.nombre || '').toLowerCase() === (item.nombre || '').toLowerCase());
     if (bebidaInsumo) bebidaInsumo.stockActual = Math.max(0, bebidaInsumo.stockActual - 1);
   });
 
@@ -298,6 +306,8 @@ function devolverInventarioCancelado(items, modalidad) {
         if (insumo) insumo.stockActual += receta[invId];
       });
     }
+    const bebidaInsumo = DB.inventario.find(i => (i.nombre || '').toLowerCase() === (item.nombre || '').toLowerCase());
+    if (bebidaInsumo) bebidaInsumo.stockActual += 1;
   });
 
   if (modalidad === 'Domicilio' || modalidad === 'Para Llevar' || modalidad === 'Rappi') {
@@ -319,8 +329,8 @@ function registrarPedidoEnSistema(pedidoData) {
     const nuevoPedido = {
       id: `ORD-${Date.now()}`,
       numero: `#${String(DB.contadorPedido).padStart(3, '0')}`,
-      fecha: now.toLocaleDateString('es-CO'),
-      hora: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      fecha: fechaCO(),
+      hora: horaCO(),
       timestamp: Date.now(),
       estado: 'PENDIENTE',
       motivoCancelacion: '',
@@ -381,7 +391,7 @@ function registrarPedidoEnSistema(pedidoData) {
         motivo_cancelacion: '',
         turno_id: nuevoPedido.turnoId,
         origen: nuevoPedido.origen || 'Web/POS'
-      }]).catch(() => {});
+      }]).then(null, () => {});
     }
 
     io.emit('pedido-creado', nuevoPedido);
@@ -395,7 +405,12 @@ function registrarPedidoEnSistema(pedidoData) {
 }
 
 // ENDPOINTS GENERALES
-app.get('/api/data-inicial', (req, res) => res.json(DB));
+app.get('/api/data-inicial', (req, res) => {
+  // No exponer claves ni el PIN al navegador
+  const { usuarios, ...resto } = DB;
+  const { pinAdmin, ...infoPublica } = DB.info || {};
+  res.json({ ...resto, info: infoPublica });
+});
 app.get('/api/pedidos', (req, res) => res.json(DB.pedidos));
 
 app.get('/api/pedido/:id', (req, res) => {
@@ -424,6 +439,63 @@ app.post('/api/pedidos', (req, res) => {
   }
 });
 
+// EDITAR PEDIDO DESDE EL HISTORIAL (medio de pago, productos y nota general)
+app.put('/api/pedidos/:id', (req, res) => {
+  const pedido = DB.pedidos.find(p => p.id === req.params.id);
+  if (!pedido) return res.status(404).json({ ok: false, error: 'Pedido no encontrado' });
+
+  const { metodoPago, items, notaGeneral } = req.body || {};
+  if (items !== undefined && (!Array.isArray(items) || items.length === 0)) {
+    return res.status(400).json({ ok: false, error: 'El pedido debe tener al menos un producto' });
+  }
+
+  const cancelado = pedido.estado === 'CANCELADO';
+  if (Array.isArray(items)) {
+    // Ajustar inventario: devolver lo anterior y descontar lo nuevo
+    if (!cancelado) devolverInventarioCancelado(pedido.items || [], pedido.modalidad);
+    pedido.items = items.map(it => ({
+      id: it.id,
+      nombre: String(it.nombre || '').trim(),
+      precio: Math.max(0, Number(it.precio) || 0),
+      extras: Array.isArray(it.extras) ? it.extras : [],
+      notas: String(it.notas || '').trim()
+    }));
+    if (!cancelado) descontarInventarioPorPedido(pedido.items, pedido.modalidad);
+  }
+  const eraPauta = String(pedido.metodoPago || '').includes('Pauta');
+  if (typeof metodoPago === 'string' && metodoPago.trim()) pedido.metodoPago = metodoPago.trim();
+  if (typeof notaGeneral === 'string') pedido.notaGeneral = notaGeneral.trim();
+
+  // Recalcular totales
+  pedido.subtotal = (pedido.items || []).reduce((a, b) => a + (Number(b.precio) || 0), 0);
+  const envio = Number(pedido.costoEnvio) || 0;
+  if (String(pedido.metodoPago).includes('Pauta')) {
+    pedido.descuento = pedido.subtotal + envio;
+    pedido.total = 0;
+  } else {
+    if (eraPauta) pedido.descuento = 0; // ya no es cortesía: se cobra completo
+    pedido.descuento = Math.min(Number(pedido.descuento) || 0, pedido.subtotal + envio);
+    pedido.total = Math.max(0, pedido.subtotal + envio - pedido.descuento);
+  }
+  pedido.editado = { fecha: new Date().toISOString(), por: (req.body && req.body.editadoPor) || 'Admin' };
+  guardarDB();
+
+  if (supabase) {
+    try {
+      supabase.from('pedidos').update({
+        items: pedido.items,
+        metodo_pago: pedido.metodoPago,
+        subtotal: pedido.subtotal,
+        descuento: pedido.descuento || 0,
+        total: pedido.total
+      }).eq('id', pedido.id).then(null, () => {});
+    } catch (e) {}
+  }
+
+  io.emit('estado-actualizado', { id: pedido.id, nuevoEstado: pedido.estado, pedido });
+  res.json({ ok: true, pedido });
+});
+
 // Endpoint redundante de cancelación segura (REST)
 app.post('/api/pedidos/:id/cancelar', (req, res) => {
   const { motivo } = req.body;
@@ -440,7 +512,7 @@ app.post('/api/pedidos/:id/cancelar', (req, res) => {
       supabase.from('pedidos').update({
         estado: 'CANCELADO',
         motivo_cancelacion: pedido.motivoCancelacion
-      }).eq('id', pedido.id).catch(() => {});
+      }).eq('id', pedido.id).then(null, () => {});
     }
 
     io.emit('estado-actualizado', { id: pedido.id, nuevoEstado: 'CANCELADO', pedido });
@@ -642,14 +714,41 @@ app.post('/api/admin/bebidas', (req, res) => {
   else res.status(400).json({ error: 'Inválido' });
 });
 
-app.get('/api/usuarios', (req, res) => res.json(DB.usuarios));
+// Usuarios: nunca se envían las claves al navegador
+const usuarioPublico = u => ({ id: u.id, usuario: u.usuario, nombre: u.nombre, rol: u.rol });
+
+app.get('/api/usuarios', (req, res) => res.json((DB.usuarios || []).map(usuarioPublico)));
+
 app.post('/api/usuarios', (req, res) => {
-  const { usuario, clave, nombre } = req.body;
-  if (!usuario || !clave || !nombre) return res.status(400).json({ error: 'Requeridos' });
-  const nuevo = { id: Date.now(), usuario: usuario.trim().toLowerCase(), clave: clave.trim(), nombre: nombre.trim(), rol: 'CAJERO' };
+  const usuario = String(req.body.usuario || '').trim().toLowerCase();
+  const clave = String(req.body.clave || '').trim();
+  const nombre = String(req.body.nombre || '').trim();
+  if (!usuario || !clave || !nombre) return res.status(400).json({ ok: false, error: 'Nombre, usuario y clave son obligatorios' });
+  if (clave.length < 4) return res.status(400).json({ ok: false, error: 'La clave debe tener mínimo 4 caracteres' });
+  if (!Array.isArray(DB.usuarios)) DB.usuarios = [];
+  if (DB.usuarios.some(u => String(u.usuario).toLowerCase() === usuario)) {
+    return res.status(400).json({ ok: false, error: 'Ese usuario ya existe' });
+  }
+  const nuevo = { id: Date.now(), usuario, clave, nombre, rol: 'CAJERO' };
   DB.usuarios.push(nuevo);
   guardarDB('usuarios');
-  res.json({ ok: true, usuario: nuevo });
+  res.json({ ok: true, usuario: usuarioPublico(nuevo) });
+});
+
+app.put('/api/usuarios/:id', (req, res) => {
+  const u = (DB.usuarios || []).find(x => x.id === parseInt(req.params.id));
+  if (!u) return res.status(404).json({ ok: false, error: 'Usuario no encontrado' });
+  const clave = String(req.body.clave || '').trim();
+  const nombre = String(req.body.nombre || '').trim();
+  if (clave) {
+    if (clave.length < 4) return res.status(400).json({ ok: false, error: 'La clave debe tener mínimo 4 caracteres' });
+    u.clave = clave;
+    if (u.rol === 'ADMIN') DB.info.pinAdmin = clave;
+  }
+  if (nombre) u.nombre = nombre;
+  guardarDB('usuarios');
+  if (u.rol === 'ADMIN') guardarDB('info');
+  res.json({ ok: true, usuario: usuarioPublico(u) });
 });
 
 app.delete('/api/usuarios/:id', (req, res) => {
@@ -658,22 +757,65 @@ app.delete('/api/usuarios/:id', (req, res) => {
     DB.usuarios.splice(idx, 1);
     guardarDB('usuarios');
     res.json({ ok: true });
-  } else res.status(403).json({ error: 'No permitido' });
+  } else res.status(403).json({ ok: false, error: 'No permitido' });
 });
 
 app.post('/api/cajero/login', (req, res) => {
-  const user = DB.usuarios.find(u => u.usuario.toLowerCase() === (req.body.usuario || '').trim().toLowerCase() && u.clave === (req.body.clave || '').trim());
-  if (user) res.json({ ok: true, usuario: { id: user.id, nombre: user.nombre, rol: user.rol } });
+  const user = DB.usuarios.find(u => String(u.usuario).toLowerCase() === String(req.body.usuario || '').trim().toLowerCase() && String(u.clave) === String(req.body.clave || '').trim());
+  if (user) res.json({ ok: true, usuario: usuarioPublico(user) });
   else res.status(401).json({ ok: false, error: 'Credenciales inválidas' });
 });
 
+// CAJA
+const horaCO = () => new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' });
+const fechaCO = () => new Date().toLocaleDateString('es-CO', { timeZone: 'America/Bogota' });
+
+function clasificarPago(metodo) {
+  const m = String(metodo || '').toLowerCase();
+  if (m.includes('pauta')) return 'pauta';
+  if (m.includes('rappi')) return 'rappi';
+  if (m.includes('nequi') || m.includes('bre-b') || m.includes('transfer') || m.includes('qr') || m.includes('daviplata') || m.includes('tarjeta')) return 'digital';
+  return 'efectivo';
+}
+
+function calcularResumenTurno(turno) {
+  // Un pedido pertenece al turno si tiene su id; los pedidos sin turno
+  // (p. ej. recuperados de la nube) se asignan por hora de apertura.
+  const pedidosTurno = (DB.pedidos || []).filter(p => {
+    if (!p || p.estado === 'CANCELADO') return false;
+    if (p.turnoId) return p.turnoId === turno.id;
+    return Boolean(turno.aperturaTs) && Number(p.timestamp) >= turno.aperturaTs;
+  });
+
+  const r = { efectivo: 0, digital: 0, rappi: 0, pauta: 0 };
+  pedidosTurno.forEach(p => {
+    const tipo = clasificarPago(p.metodoPago);
+    if (tipo === 'pauta') r.pauta += 1;
+    else r[tipo] += Number(p.total) || 0;
+  });
+
+  const baseInicial = Number(turno.baseInicial) || 0;
+  return {
+    ventasEfectivo: r.efectivo,
+    ventasDigital: r.digital,
+    ventasRappi: r.rappi,
+    ventasPauta: r.pauta,
+    totalVentas: r.efectivo + r.digital + r.rappi,
+    totalEnCajaEsperado: baseInicial + r.efectivo,
+    totalCajaEsperado: baseInicial + r.efectivo,
+    totalPedidos: pedidosTurno.length
+  };
+}
+
 app.post('/api/caja/abrir', (req, res) => {
+  if (DB.turnoActual) return res.json({ ok: true, turno: DB.turnoActual, yaAbierto: true });
   DB.turnoActual = {
     id: `TURNO-${Date.now()}`,
-    cajero: req.body.cajeroNombre,
+    cajero: req.body.cajeroNombre || 'Cajero',
     baseInicial: parseFloat(req.body.baseInicial) || 0,
-    horaApertura: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    fecha: new Date().toLocaleDateString('es-CO'),
+    aperturaTs: Date.now(),
+    horaApertura: horaCO(),
+    fecha: fechaCO(),
     estado: 'ABIERTA'
   };
   guardarDB();
@@ -682,50 +824,43 @@ app.post('/api/caja/abrir', (req, res) => {
 
 app.get('/api/caja/resumen', (req, res) => {
   if (!DB.turnoActual) return res.json({ turnoActivo: false });
-  const pedidosTurno = DB.pedidos.filter(p => p.turnoId === DB.turnoActual.id && p.estado !== 'CANCELADO');
-
-  const ventasEfectivo = pedidosTurno.filter(p => p.metodoPago === 'Efectivo').reduce((a, b) => a + b.total, 0);
-  const ventasDigital = pedidosTurno.filter(p => p.metodoPago.includes('Nequi') || p.metodoPago.includes('Bre-B') || p.metodoPago.includes('Transferencia')).reduce((a, b) => a + b.total, 0);
-  const ventasRappi = pedidosTurno.filter(p => p.metodoPago === 'Rappi').reduce((a, b) => a + b.total, 0);
-  const ventasPauta = pedidosTurno.filter(p => p.metodoPago && p.metodoPago.includes('Pauta')).length;
-
-  res.json({
-    turnoActivo: true,
-    turno: DB.turnoActual,
-    ventasEfectivo,
-    ventasDigital,
-    ventasRappi,
-    ventasPauta,
-    totalVentas: ventasEfectivo + ventasDigital + ventasRappi,
-    totalEnCajaEsperado: DB.turnoActual.baseInicial + ventasEfectivo,
-    totalPedidos: pedidosTurno.length
-  });
+  res.json({ turnoActivo: true, turno: DB.turnoActual, ...calcularResumenTurno(DB.turnoActual) });
 });
 
 app.post('/api/caja/cerrar', (req, res) => {
-  if (!DB.turnoActual) return res.status(400).json({ error: 'Sin turno' });
-  const pedidosTurno = DB.pedidos.filter(p => p.turnoId === DB.turnoActual.id && p.estado !== 'CANCELADO');
-  const ventasEfectivo = pedidosTurno.filter(p => p.metodoPago === 'Efectivo').reduce((a, b) => a + b.total, 0);
-  const ventasDigital = pedidosTurno.filter(p => p.metodoPago.includes('Nequi') || p.metodoPago.includes('Bre-B') || p.metodoPago.includes('Transferencia')).reduce((a, b) => a + b.total, 0);
-  const ventasRappi = pedidosTurno.filter(p => p.metodoPago === 'Rappi').reduce((a, b) => a + b.total, 0);
-  const ventasPauta = pedidosTurno.filter(p => p.metodoPago && p.metodoPago.includes('Pauta')).length;
-
+  if (!DB.turnoActual) return res.status(400).json({ ok: false, error: 'Sin turno' });
   const turnoCerrado = {
     ...DB.turnoActual,
-    horaCierre: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    estado: 'CERRADA',
-    ventasEfectivo,
-    ventasDigital,
-    ventasRappi,
-    ventasPauta,
-    totalVentas: ventasEfectivo + ventasDigital + ventasRappi,
-    totalCajaEsperado: DB.turnoActual.baseInicial + ventasEfectivo
+    ...calcularResumenTurno(DB.turnoActual),
+    horaCierre: horaCO(),
+    estado: 'CERRADA'
   };
-
+  if (!Array.isArray(DB.historialTurnos)) DB.historialTurnos = [];
   DB.historialTurnos.unshift(turnoCerrado);
   DB.turnoActual = null;
   guardarDB();
   res.json({ ok: true, resumenCierre: turnoCerrado });
+});
+
+app.get('/api/caja/historial', (req, res) => res.json(DB.historialTurnos || []));
+
+// BOT DE WHATSAPP (respuestas fijas, ver bot.js)
+const crearBot = require('./bot');
+const bot = crearBot({
+  getDB: () => DB,
+  registrarPedido: registrarPedidoEnSistema,
+  horarios: verificarEstadoServicios
+});
+
+app.post('/api/bot/chat', (req, res) => {
+  try {
+    const { celular, mensaje, modoPrueba } = req.body || {};
+    const respuesta = bot.responder(celular, mensaje, { modoPrueba: Boolean(modoPrueba) });
+    res.json({ ok: true, respuesta });
+  } catch (err) {
+    console.error('⚠️ Error en bot:', err);
+    res.json({ ok: false, respuesta: 'Uy, tuve un problema procesando tu mensaje 😅. Intenta de nuevo o escribe *asesor*.' });
+  }
 });
 
 // Sockets
@@ -741,7 +876,7 @@ io.on('connection', (socket) => {
       pedido.estado = nuevoEstado;
       guardarDB();
       if (supabase) {
-        supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', id).catch(() => {});
+        supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', id).then(null, () => {});
       }
       io.emit('estado-actualizado', { id, nuevoEstado, pedido });
     }
@@ -760,7 +895,7 @@ io.on('connection', (socket) => {
         supabase.from('pedidos').update({ 
           estado: 'CANCELADO',
           motivo_cancelacion: pedido.motivoCancelacion
-        }).eq('id', id).catch(() => {});
+        }).eq('id', id).then(null, () => {});
       }
 
       io.emit('estado-actualizado', { 
@@ -775,5 +910,5 @@ io.on('connection', (socket) => {
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`✓ Servidor activo en puerto ${PORT}`);
-  sincronizarConSupabase().catch(() => {});
+  sincronizarConSupabase().then(null, () => {});
 });

@@ -122,7 +122,10 @@
         const queryDireccion = encodeURIComponent(`${cliente.direccion || ''}, ${cliente.barrio || ''}, Popayán, Cauca`);
         const urlGoogleMaps = `https://www.google.com/maps/search/?api=1&query=${queryDireccion}`;
         const urlWaze = `https://waze.com/ul?q=${queryDireccion}&navigate=yes`;
-        const urlWhatsApp = `https://wa.me/57${cliente.celular || ''}?text=${encodeURIComponent(`¡Hola ${cliente.nombre || ''}! Te habla el domiciliario de Ary la arepa con tu pedido ${p.numero}. Ya estoy afuera de tu dirección.`)}`;
+        // Dejar solo dígitos y quitar el 57 si ya lo traía (ej: "+57 321 000 0000")
+        let celWA = String(cliente.celular || '').replace(/\D/g, '');
+        if (celWA.length === 12 && celWA.startsWith('57')) celWA = celWA.slice(2);
+        const urlWhatsApp = `https://wa.me/57${celWA}?text=${encodeURIComponent(`¡Hola ${cliente.nombre || ''}! Te habla el domiciliario de Ary la arepa con tu pedido ${p.numero}. Ya estoy afuera de tu dirección.`)}`;
 
         return `
           <div class="bg-neutral-900 border-2 ${p.estado === 'LISTO' ? 'border-green-500' : 'border-stone-800'} rounded-3xl p-4 space-y-3 shadow-xl">

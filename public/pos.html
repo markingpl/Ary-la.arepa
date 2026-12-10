@@ -16,23 +16,36 @@
     .font-script { font-family: 'Caveat', cursive; }
 
     /* ESTILOS DE IMPRESIÓN PARA TIRILLA TÉRMICA */
+    /* Las zonas de impresión no se ven en pantalla */
+    .zona-impresion { display: none; }
+
     @media print {
-      body * { visibility: hidden; }
-      #area-impresion-ticket, #area-impresion-ticket * { visibility: visible; }
-      #area-impresion-ticket {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 76mm; /* Ajuste óptimo para papel de 80mm y 58mm */
+      @page { size: 80mm auto; margin: 0; }
+      html, body {
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        background: #fff !important;
+        color: #000 !important;
+      }
+      /* Ocultar toda la interfaz y mostrar solo la tirilla activa
+         (antes se usaba visibility, pero la tirilla tenía display:none y salía en blanco) */
+      body > *:not(.print-activo) { display: none !important; }
+      .zona-impresion.print-activo {
+        display: block !important;
+        position: static;
+        width: 72mm; /* Ajuste para papel de 80mm (en 58mm también cabe) */
         margin: 0;
-        padding: 4mm;
+        padding: 3mm;
         color: #000 !important;
         background: #fff !important;
+        font-size: 12px;
       }
+      .zona-impresion.print-activo * { color: #000 !important; }
     }
   </style>
 </head>
-<body class="bg-neutral-950 text-white min-h-screen flex flex-col font-sans select-none overflow-hidden">
+<body class="bg-neutral-950 text-white h-screen flex flex-col font-sans select-none overflow-hidden">
 
   <!-- ========================================== -->
   <!-- MODAL: LOGIN CAJERO                       -->
@@ -105,10 +118,13 @@
       </div>
 
       <div class="flex gap-2">
-        <button onclick="ejecutarCierreCaja()" class="flex-1 bg-red-600 hover:bg-red-500 text-white py-3 rounded-xl font-black text-xs uppercase transition shadow">
+        <button onclick="ejecutarCierreCaja()" id="btn-cerrar-turno" class="flex-1 bg-red-600 hover:bg-red-500 text-white py-3 rounded-xl font-black text-xs uppercase transition shadow">
           Cerrar Turno Definitivo
         </button>
-        <button onclick="cerrarModalArqueo()" class="px-4 bg-neutral-800 hover:bg-neutral-700 text-stone-300 rounded-xl font-bold">
+        <button onclick="imprimirCierreCaja()" id="btn-imprimir-cierre" class="hidden flex-1 bg-yellow-400 hover:bg-yellow-300 text-black py-3 rounded-xl font-black text-xs uppercase transition shadow">
+          <i class="fa-solid fa-print"></i> Imprimir Cierre
+        </button>
+        <button onclick="cerrarModalArqueo()" id="btn-seguir-facturando" class="px-4 bg-neutral-800 hover:bg-neutral-700 text-stone-300 rounded-xl font-bold">
           Seguir Facturando
         </button>
       </div>
@@ -178,8 +194,8 @@
   <!-- ========================================== -->
   <!-- PANTALLA PRINCIPAL: CATÁLOGO Y COMANDA     -->
   <!-- ========================================== -->
-  <div class="flex-1 flex overflow-hidden">
-    
+  <div class="flex-1 min-h-0 flex overflow-hidden">
+
     <!-- COLUMNA IZQUIERDA: CATÁLOGO DE PRODUCTOS -->
     <section class="flex-1 flex flex-col bg-neutral-950 border-r border-stone-800 p-4 overflow-hidden">
       
@@ -201,9 +217,9 @@
     </section>
 
     <!-- COLUMNA DERECHA: TICKET Y DATOS DE LA ORDEN -->
-    <aside class="w-96 bg-neutral-900 flex flex-col justify-between p-4 flex-shrink-0 overflow-y-auto text-xs">
-      
-      <div class="space-y-3">
+    <aside class="w-96 bg-neutral-900 flex flex-col gap-3 p-4 flex-shrink-0 min-h-0 overflow-hidden text-xs">
+
+      <div class="space-y-3 flex-shrink-0">
         <!-- Modalidad de Entrega -->
         <div>
           <label class="block font-bold text-stone-400 mb-1 uppercase text-[10px]">Modalidad de Consumo:</label>
@@ -234,21 +250,27 @@
           </div>
         </div>
 
-        <!-- Lista de Items en la Comanda -->
-        <div class="border-t border-stone-800 pt-2">
-          <div class="flex justify-between items-center text-[10px] font-black uppercase text-stone-400 mb-1.5">
-            <span>Comanda Actual (<span id="pos-items-count">0</span>):</span>
-            <button onclick="vaciarCarritoPOS()" class="text-red-400 hover:text-red-300 font-bold">Vaciar</button>
-          </div>
-          <div id="lista-carrito-pos" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- Lista de Items en la Comanda (ocupa el espacio libre y hace scroll) -->
+      <div class="border-t border-stone-800 pt-2 flex-1 min-h-[7rem] flex flex-col">
+        <div class="flex justify-between items-center text-[10px] font-black uppercase text-stone-400 mb-1.5 flex-shrink-0">
+          <span>Comanda Actual (<span id="pos-items-count">0</span>):</span>
+          <button onclick="vaciarCarritoPOS()" class="text-red-400 hover:text-red-300 font-bold">Vaciar</button>
         </div>
+        <div id="lista-carrito-pos" class="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1 overscroll-contain"></div>
       </div>
 
       <!-- Resumen de Totales y Cobro -->
-      <div class="border-t border-stone-800 pt-3 space-y-2.5">
+      <div class="border-t border-stone-800 pt-3 space-y-2.5 flex-shrink-0">
+        <!-- Nota general de la cuenta -->
+        <div>
+          <label class="block text-[10px] text-stone-400 font-bold uppercase mb-1">Nota general de la cuenta:</label>
+          <textarea id="pos-nota-general" rows="2" placeholder="Ej: todo para llevar en una sola bolsa, cliente paga con $50.000..." class="w-full bg-neutral-950 border border-stone-700 p-2 rounded-xl text-white resize-none"></textarea>
+        </div>
+
         <div class="space-y-1 text-xs">
           <div class="flex justify-between text-stone-400"><span>Subtotal:</span><span id="pos-subtotal">$0</span></div>
-          <div class="flex justify-between text-stone-400" id="pos-row-envio"><span>Envío:</span><span id="pos-envio">$0</span></div>
           <div class="flex justify-between font-black text-white text-base pt-1 border-t border-stone-800">
             <span>Total a Cobrar:</span>
             <span id="pos-total" class="text-yellow-400 text-lg">$0</span>
@@ -275,7 +297,7 @@
   <!-- ====================================================================== -->
   <!-- ÁREA DE IMPRESIÓN DE TIRILLA TÉRMICA (VISIBLE ÚNICAMENTE AL IMPRIMIR)  -->
   <!-- ====================================================================== -->
-  <div id="area-impresion-ticket" class="hidden font-mono text-black text-xs leading-tight">
+  <div id="area-impresion-ticket" class="zona-impresion font-mono text-black text-xs leading-tight">
     
     <!-- ENCABEZADO CON EL LOGO DE LA MASCOTA DESPUÉS DEL NOMBRE -->
     <div class="text-center pb-2 border-b border-dashed border-black">
@@ -313,10 +335,6 @@
         <span>Subtotal:</span>
         <span id="ticket-subtotal">$0</span>
       </div>
-      <div class="flex justify-between" id="row-ticket-envio">
-        <span>Envío Domicilio:</span>
-        <span id="ticket-envio">$0</span>
-      </div>
       <div class="flex justify-between font-black text-sm pt-1 border-t border-dotted border-black">
         <span>TOTAL PAGADO:</span>
         <span id="ticket-total">$0</span>
@@ -326,12 +344,20 @@
       </div>
     </div>
 
+    <!-- NOTA GENERAL -->
+    <div id="ticket-box-nota" class="py-2 border-b border-dashed border-black text-[11px]">
+      <span class="font-black">NOTA:</span> <span id="ticket-nota-general"></span>
+    </div>
+
     <!-- PIE DE TICKET -->
     <div class="text-center pt-3 text-[10px] space-y-0.5">
       <p class="font-black">¡GRACIAS POR TU VISITA!</p>
       <p>Bañadas en queso fundido calientito</p>
     </div>
   </div>
+
+  <!-- TIRILLA DE CIERRE DE CAJA (solo al imprimir) -->
+  <div id="area-impresion-cierre" class="zona-impresion font-mono text-black text-xs leading-tight"></div>
 
   <!-- ========================================== -->
   <!-- JAVASCRIPT LOGIC DEL POS                   -->
@@ -352,6 +378,13 @@
     function cargarMascotaSegura(img) {
       intentoMascota++;
       if (intentoMascota < variantesMascota.length) img.src = variantesMascota[intentoMascota];
+    }
+
+    // Si la foto no existe con .png, probar .jpg (y al final la mascota)
+    function imagenProductoFallback(img) {
+      const src = img.getAttribute('src') || '';
+      if (!img.dataset.intento && /\.png$/i.test(src)) { img.dataset.intento = '1'; img.src = src.replace(/\.png$/i, '.jpg'); }
+      else if (img.dataset.intento !== '2') { img.dataset.intento = '2'; img.src = '/img/mascota.png'; }
     }
 
     window.onload = async () => {
@@ -451,32 +484,89 @@
         return alert('No hay ningún turno de caja activo en este momento.');
       }
 
-      document.getElementById('box-datos-arqueo').innerHTML = `
-        <div class="flex justify-between font-bold text-white"><span>Cajero:</span><span class="text-yellow-400">${data.turno.cajero}</span></div>
-        <div class="flex justify-between text-stone-400"><span>Apertura:</span><span>${data.turno.horaApertura} (${data.turno.fecha})</span></div>
-        <div class="flex justify-between text-stone-400 border-t border-stone-800 pt-1"><span>Base Inicial en Efectivo:</span><span class="font-bold text-white">$${data.turno.baseInicial.toLocaleString()}</span></div>
-        <div class="flex justify-between text-emerald-400"><span>Ventas Efectivo:</span><span class="font-bold">+$${data.ventasEfectivo.toLocaleString()}</span></div>
-        <div class="flex justify-between text-fuchsia-400"><span>Ventas QR / Nequi:</span><span class="font-bold">$${data.ventasDigital.toLocaleString()}</span></div>
-        <div class="flex justify-between text-orange-400"><span>Ventas Rappi:</span><span class="font-bold">$${data.ventasRappi.toLocaleString()}</span></div>
-        <div class="flex justify-between text-purple-400"><span>Pautas Publicitarias:</span><span>${data.ventasPauta} comandas</span></div>
-        <div class="flex justify-between font-black text-sm text-yellow-400 border-t border-stone-800 pt-2">
-          <span>EFECTIVO ESPERADO EN CAJA:</span>
-          <span class="text-base text-green-400">$${data.totalEnCajaEsperado.toLocaleString()}</span>
-        </div>
-      `;
+      document.getElementById('box-datos-arqueo').innerHTML = htmlResumenCaja(data.turno, data);
+      document.getElementById('btn-cerrar-turno').classList.remove('hidden');
+      document.getElementById('btn-imprimir-cierre').classList.add('hidden');
+      document.getElementById('btn-seguir-facturando').innerText = 'Seguir Facturando';
       document.getElementById('modal-arqueo-caja').classList.remove('hidden');
     }
 
-    function cerrarModalArqueo() { document.getElementById('modal-arqueo-caja').classList.add('hidden'); }
+    const fmt = v => `$${(Number(v) || 0).toLocaleString('es-CO')}`;
+
+    function htmlResumenCaja(turno, r) {
+      return `
+        <div class="flex justify-between font-bold text-white"><span>Cajero:</span><span class="text-yellow-400">${turno.cajero || '--'}</span></div>
+        <div class="flex justify-between text-stone-400"><span>Apertura:</span><span>${turno.horaApertura || '--'} (${turno.fecha || ''})</span></div>
+        ${turno.horaCierre ? `<div class="flex justify-between text-stone-400"><span>Cierre:</span><span>${turno.horaCierre}</span></div>` : ''}
+        <div class="flex justify-between text-stone-400"><span>Pedidos del turno:</span><span class="font-bold text-white">${r.totalPedidos || 0}</span></div>
+        <div class="flex justify-between text-stone-400 border-t border-stone-800 pt-1"><span>Base Inicial en Efectivo:</span><span class="font-bold text-white">${fmt(turno.baseInicial)}</span></div>
+        <div class="flex justify-between text-emerald-400"><span>Ventas Efectivo:</span><span class="font-bold">+${fmt(r.ventasEfectivo)}</span></div>
+        <div class="flex justify-between text-fuchsia-400"><span>Ventas QR / Nequi:</span><span class="font-bold">${fmt(r.ventasDigital)}</span></div>
+        <div class="flex justify-between text-orange-400"><span>Ventas Rappi:</span><span class="font-bold">${fmt(r.ventasRappi)}</span></div>
+        <div class="flex justify-between text-purple-400"><span>Pautas Publicitarias:</span><span>${r.ventasPauta || 0} comandas</span></div>
+        <div class="flex justify-between font-bold text-white border-t border-stone-800 pt-1"><span>TOTAL VENDIDO:</span><span>${fmt(r.totalVentas)}</span></div>
+        <div class="flex justify-between font-black text-sm text-yellow-400 border-t border-stone-800 pt-2">
+          <span>EFECTIVO ESPERADO EN CAJA:</span>
+          <span class="text-base text-green-400">${fmt(r.totalEnCajaEsperado ?? r.totalCajaEsperado)}</span>
+        </div>
+      `;
+    }
+
+    let ultimoCierre = null;
+
+    function cerrarModalArqueo() {
+      document.getElementById('modal-arqueo-caja').classList.add('hidden');
+      // Después de un cierre, recargar para pedir apertura de un nuevo turno
+      if (ultimoCierre) location.reload();
+    }
 
     async function ejecutarCierreCaja() {
       if (!confirm('¿Deseas cerrar definitivamente este turno de caja?')) return;
       const res = await fetch('/api/caja/cerrar', { method: 'POST' });
       const data = await res.json();
-      if (data.ok) {
-        alert('✓ Caja cerrada con éxito.');
-        location.reload();
-      }
+      if (!data.ok) return alert(data.error || 'No se pudo cerrar la caja.');
+
+      // Mostrar el resumen final del cierre en lugar de recargar de inmediato
+      ultimoCierre = data.resumenCierre;
+      turnoActual = null;
+      document.getElementById('box-datos-arqueo').innerHTML =
+        `<div class="text-center font-black text-green-400 text-sm pb-1">✓ TURNO CERRADO</div>` +
+        htmlResumenCaja(ultimoCierre, ultimoCierre);
+      document.getElementById('btn-cerrar-turno').classList.add('hidden');
+      document.getElementById('btn-imprimir-cierre').classList.remove('hidden');
+      document.getElementById('btn-seguir-facturando').innerText = 'Terminar';
+    }
+
+    function imprimirCierreCaja() {
+      if (!ultimoCierre) return;
+      const c = ultimoCierre;
+      const fila = (a, b) => `<div style="display:flex;justify-content:space-between"><span>${a}</span><span>${b}</span></div>`;
+      document.getElementById('area-impresion-cierre').innerHTML = `
+        <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:6px">
+          <div style="font-size:16px;font-weight:900">ARY LA AREPA</div>
+          <div style="font-weight:700">CIERRE DE CAJA</div>
+        </div>
+        <div style="padding:6px 0;border-bottom:1px dashed #000">
+          ${fila('Cajero:', c.cajero || '--')}
+          ${fila('Fecha:', c.fecha || '--')}
+          ${fila('Apertura:', c.horaApertura || '--')}
+          ${fila('Cierre:', c.horaCierre || '--')}
+          ${fila('Pedidos:', c.totalPedidos || 0)}
+        </div>
+        <div style="padding:6px 0;border-bottom:1px dashed #000">
+          ${fila('Base inicial:', fmt(c.baseInicial))}
+          ${fila('Efectivo:', fmt(c.ventasEfectivo))}
+          ${fila('QR / Nequi:', fmt(c.ventasDigital))}
+          ${fila('Rappi:', fmt(c.ventasRappi))}
+          ${fila('Pautas:', (c.ventasPauta || 0) + ' comandas')}
+          ${fila('<b>TOTAL VENDIDO:</b>', '<b>' + fmt(c.totalVentas) + '</b>')}
+        </div>
+        <div style="padding:6px 0;font-size:13px">
+          ${fila('<b>EFECTIVO EN CAJA:</b>', '<b>' + fmt(c.totalCajaEsperado ?? c.totalEnCajaEsperado) + '</b>')}
+        </div>
+        <div style="padding-top:18px;text-align:center">_____________________<br>Firma cajero</div>
+      `;
+      imprimirZona('area-impresion-cierre');
     }
 
     function setCategoriaPOS(cat) {
@@ -501,7 +591,7 @@
         <div onclick="seleccionarProductoPOS(${idx})" class="bg-neutral-900 border border-stone-800 hover:border-yellow-400 p-3 rounded-2xl flex flex-col justify-between cursor-pointer transition shadow group">
           ${it.img ? `
             <div class="w-full h-24 mb-2 rounded-xl overflow-hidden bg-neutral-950 flex items-center justify-center">
-              <img src="${it.img}" onerror="cargarMascotaSegura(this)" class="w-full h-full object-cover group-hover:scale-105 transition">
+              <img src="${it.img}" onerror="imagenProductoFallback(this)" class="w-full h-full object-cover group-hover:scale-105 transition">
             </div>
           ` : ''}
           <div>
@@ -603,6 +693,8 @@
         </div>
       `).join('');
 
+      // Bajar automáticamente para ver el último producto agregado
+      box.scrollTop = box.scrollHeight;
       calcularTotalesPOS();
     }
 
@@ -660,12 +752,23 @@
 
     function calcularTotalesPOS() {
       const subtotal = carritoPOS.reduce((a, b) => a + b.precio, 0);
-      const envio = (modalidadActual === 'Domicilio') ? 4000 : 0;
-      const total = metodoPagoActual === 'Pauta' ? 0 : (subtotal + envio);
+      const total = metodoPagoActual === 'Pauta' ? 0 : subtotal;
 
       document.getElementById('pos-subtotal').innerText = `$${subtotal.toLocaleString()}`;
-      document.getElementById('pos-envio').innerText = `$${envio.toLocaleString()}`;
       document.getElementById('pos-total').innerText = `$${total.toLocaleString()}`;
+    }
+
+    // Imprime solo la zona indicada (tirilla de venta o de cierre)
+    function imprimirZona(idZona) {
+      const zona = document.getElementById(idZona);
+      document.querySelectorAll('.zona-impresion').forEach(z => z.classList.remove('print-activo'));
+      zona.classList.add('print-activo');
+      const limpiar = () => { zona.classList.remove('print-activo'); window.removeEventListener('afterprint', limpiar); };
+      window.addEventListener('afterprint', limpiar);
+      // Esperar a que carguen las imágenes (logo) antes de imprimir
+      const imgs = Array.from(zona.querySelectorAll('img')).filter(i => !i.complete);
+      Promise.all(imgs.map(i => new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 1500); })))
+        .then(() => setTimeout(() => window.print(), 50));
     }
 
     // ==========================================
@@ -685,10 +788,12 @@
       }
 
       const subtotal = carritoPOS.reduce((a, b) => a + b.precio, 0);
-      const envio = (modalidadActual === 'Domicilio') ? 4000 : 0;
-      const total = metodoPagoActual === 'Pauta' ? 0 : (subtotal + envio);
+      const envio = 0; // Sin cobro adicional de domicilio en caja
+      const total = metodoPagoActual === 'Pauta' ? 0 : subtotal;
+      const notaGeneral = document.getElementById('pos-nota-general').value.trim();
 
       const payload = {
+        notaGeneral,
         cliente: { nombre, celular, direccion: ubicacion, barrio: modalidadActual },
         modalidad: modalidadActual === 'Mesa' ? ubicacion : modalidadActual,
         items: carritoPOS,
@@ -718,6 +823,7 @@
           document.getElementById('pos-cliente-nombre').value = '';
           document.getElementById('pos-cliente-tel').value = '';
           document.getElementById('input-direccion-pos').value = '';
+          document.getElementById('pos-nota-general').value = '';
         } else {
           alert(data.error || 'No se pudo crear la orden.');
         }
@@ -738,8 +844,9 @@
       document.getElementById('ticket-metodo').innerText = p.metodoPago.toUpperCase();
 
       document.getElementById('ticket-subtotal').innerText = `$${p.subtotal.toLocaleString()}`;
-      document.getElementById('ticket-envio').innerText = `$${p.costoEnvio.toLocaleString()}`;
       document.getElementById('ticket-total').innerText = `$${p.total.toLocaleString()}`;
+      document.getElementById('ticket-nota-general').innerText = p.notaGeneral || '';
+      document.getElementById('ticket-box-nota').style.display = p.notaGeneral ? '' : 'none';
 
       document.getElementById('ticket-items').innerHTML = p.items.map(it => `
         <div>
@@ -761,7 +868,7 @@
       `).join('');
 
       // Desencadena la impresión
-      window.print();
+      imprimirZona('area-impresion-ticket');
     }
   </script>
 </body>

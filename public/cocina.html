@@ -147,6 +147,11 @@
                     ` : ''}
                   </div>
                 `).join('')}
+                ${p.notaGeneral ? `
+                  <div class="text-sm text-amber-100 bg-amber-900/60 border-2 border-amber-500 p-2.5 rounded-xl font-bold">
+                    📝 <span class="uppercase font-black text-amber-300">Nota general:</span> ${p.notaGeneral}
+                  </div>
+                ` : ''}
               </div>
             </div>
 

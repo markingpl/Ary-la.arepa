@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Simulador WhatsApp IA - Ary la arepa</title>
+  <title>Simulador WhatsApp - Ary la arepa</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
@@ -20,12 +20,15 @@
           <span class="w-3 h-3 bg-green-500 rounded-full border-2 border-neutral-800 absolute bottom-0 right-0"></span>
         </div>
         <div>
-          <h2 class="text-sm font-black text-yellow-400 leading-tight">Ary la arepa • Bot IA</h2>
+          <h2 class="text-sm font-black text-yellow-400 leading-tight">Ary la arepa • Bot</h2>
           <span class="text-[10px] text-green-400 font-bold">En línea 24/7 (Popayán)</span>
         </div>
       </div>
 
       <div class="flex items-center gap-2">
+        <label class="text-[10px] text-stone-300 flex items-center gap-1 cursor-pointer" title="Permite pedir aunque esté fuera del horario de domicilios">
+          <input type="checkbox" id="chk-modo-prueba" class="accent-yellow-400"> Modo prueba
+        </label>
         <a href="/cocina.html" target="_blank" class="text-[10px] bg-yellow-400 text-black px-2.5 py-1 rounded-lg font-black" title="Ver si llega a la cocina">
           Ver Cocina
         </a>
@@ -37,12 +40,12 @@
       <!-- Mensaje Inicial del Bot -->
       <div class="flex justify-start">
         <div class="bg-[#202c33] text-stone-200 p-3 rounded-2xl rounded-tl-none max-w-[85%] space-y-1 shadow">
-          <div class="font-bold text-yellow-400 text-[10px]">Ary la arepa IA</div>
-          <p class="whitespace-pre-line">👋 ¡Hola! Bienvenido a *Ary la arepa* Popayán 🧀.
+          <div class="font-bold text-yellow-400 text-[10px]">Ary la arepa</div>
+          <p class="whitespace-pre-line">👋 ¡Hola! Bienvenido a <b>Ary la arepa</b> Popayán 🧀.
 
 Soy el asistente virtual y estoy listo para tomar tu pedido a domicilio.
 
-👉 Escribe *"Menú"* para ver las arepas o escribe qué deseas ordenar (ej: _"Quiero una Campesina y una Coca-Cola"_).</p>
+👉 Escribe <b>"Menú"</b> para ver las arepas o escribe qué deseas ordenar (ej: <i>"Quiero una Campesina y una Coca-Cola"</i>).</p>
           <span class="text-[9px] text-stone-400 block text-right mt-1">Ahora</span>
         </div>
       </div>
@@ -54,6 +57,8 @@ Soy el asistente virtual y estoy listo para tomar tu pedido a domicilio.
       <button onclick="enviarMensajeRapido('Quiero una Campesina')" class="px-2.5 py-1 rounded-full bg-neutral-800 hover:bg-neutral-700 text-yellow-400 font-bold whitespace-nowrap">🌽 Pedir Campesina</button>
       <button onclick="enviarMensajeRapido('¿Dónde están ubicados?')" class="px-2.5 py-1 rounded-full bg-neutral-800 hover:bg-neutral-700 text-stone-300 font-bold whitespace-nowrap">📍 Dirección</button>
       <button onclick="enviarMensajeRapido('¿Cómo va mi pedido?')" class="px-2.5 py-1 rounded-full bg-neutral-800 hover:bg-neutral-700 text-stone-300 font-bold whitespace-nowrap">🛵 Estado</button>
+      <button onclick="enviarMensajeRapido('Horario')" class="px-2.5 py-1 rounded-full bg-neutral-800 hover:bg-neutral-700 text-stone-300 font-bold whitespace-nowrap">🕓 Horario</button>
+      <button onclick="enviarMensajeRapido('Cancelar')" class="px-2.5 py-1 rounded-full bg-neutral-800 hover:bg-neutral-700 text-red-400 font-bold whitespace-nowrap">✕ Cancelar</button>
     </div>
 
     <!-- Barra de Escritura -->
@@ -78,6 +83,18 @@ Soy el asistente virtual y estoy listo para tomar tu pedido a domicilio.
       enviarMensaje();
     }
 
+    // Evita que el texto se interprete como HTML
+    function escapar(t) {
+      return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // Formato de WhatsApp: *negrita* y _cursiva_
+    function formatoWhatsApp(t) {
+      return escapar(t)
+        .replace(/\*([^*\n]+)\*/g, '<b>$1</b>')
+        .replace(/(^|[\s(])_([^_\n]+)_/g, '$1<i>$2</i>');
+    }
+
     async function enviarMensaje() {
       const input = document.getElementById('input-msg');
       const texto = input.value.trim();
@@ -89,7 +106,7 @@ Soy el asistente virtual y estoy listo para tomar tu pedido a domicilio.
       chat.innerHTML += `
         <div class="flex justify-end">
           <div class="bg-[#005c4b] text-white p-3 rounded-2xl rounded-tr-none max-w-[85%] shadow">
-            <p>${texto}</p>
+            <p>${escapar(texto)}</p>
             <span class="text-[9px] text-stone-300 block text-right mt-1">${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
           </div>
         </div>
@@ -98,28 +115,32 @@ Soy el asistente virtual y estoy listo para tomar tu pedido a domicilio.
       input.value = '';
       chat.scrollTop = chat.scrollHeight;
 
-      // 2. Llamada a la IA en el servidor
+      // 2. Llamada al bot en el servidor
+      let data;
       try {
         const res = await fetch('/api/bot/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ celular: CELULAR_TEST, mensaje: texto })
+          body: JSON.stringify({ celular: CELULAR_TEST, mensaje: texto, modoPrueba: document.getElementById('chk-modo-prueba').checked })
         });
-        const data = await res.json();
+        data = await res.json();
+      } catch (err) {
+        console.error(err);
+        data = { respuesta: '⚠️ No hay conexión con el servidor. Revisa que el programa esté abierto.' };
+      }
+      {
 
         // 3. Respuesta del Bot
         chat.innerHTML += `
           <div class="flex justify-start">
             <div class="bg-[#202c33] text-stone-200 p-3 rounded-2xl rounded-tl-none max-w-[85%] shadow space-y-1">
-              <div class="font-bold text-yellow-400 text-[10px]">Ary la arepa IA</div>
-              <p class="whitespace-pre-line">${data.respuesta}</p>
+              <div class="font-bold text-yellow-400 text-[10px]">Ary la arepa</div>
+              <p class="whitespace-pre-line">${formatoWhatsApp(data.respuesta)}</p>
               <span class="text-[9px] text-stone-400 block text-right mt-1">${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
             </div>
           </div>
         `;
         chat.scrollTop = chat.scrollHeight;
-      } catch (err) {
-        console.error(err);
       }
     }
   </script>

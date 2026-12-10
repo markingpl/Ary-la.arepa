@@ -1,0 +1,15 @@
+# Dependencias (se instalan con npm install)
+node_modules/
+
+# Datos reales del restaurante: pedidos, clientes, claves (no subir)
+data.json
+
+# Instaladores generados por electron-builder
+dist/
+
+# Variables de entorno (claves de Supabase, etc.)
+.env
+
+# Archivos del sistema
+Thumbs.db
+.DS_Store
