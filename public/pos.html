@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>POS Caja - Ary la arepa</title>
   
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/vendor/tailwind.css">
   <script src="/socket.io/socket.io.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Montserrat:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
+  <link href="/vendor/fonts.css" rel="stylesheet">
 
   <style>
     * { touch-action: manipulation; }
@@ -175,6 +175,9 @@
     </div>
 
     <div class="flex items-center gap-3">
+      <!-- Estado de conexión con la nube -->
+      <div id="indicador-sync" class="hidden text-[10px] font-bold px-2.5 py-1 rounded-full border border-stone-700 bg-neutral-800 text-stone-300 whitespace-nowrap" title="Sincronización con la nube"></div>
+
       <div class="text-right text-xs hidden sm:block">
         <span class="text-stone-400 text-[10px] block">Cajero en turno:</span>
         <span id="lbl-cajero-nombre" class="font-bold text-yellow-300">--</span>
@@ -386,6 +389,29 @@
       if (!img.dataset.intento && /\.png$/i.test(src)) { img.dataset.intento = '1'; img.src = src.replace(/\.png$/i, '.jpg'); }
       else if (img.dataset.intento !== '2') { img.dataset.intento = '2'; img.src = '/img/mascota.png'; }
     }
+
+    // Indicador de conexión: el POS siempre funciona; esto solo informa si la nube está al día
+    async function actualizarIndicadorSync() {
+      const el = document.getElementById('indicador-sync');
+      try {
+        const e = await (await fetch('/api/sync/estado')).json();
+        if (!e.configurado) { el.classList.add('hidden'); return; }
+        el.classList.remove('hidden');
+        if (e.enLinea && e.pendientes === 0) {
+          el.innerHTML = '<i class="fa-solid fa-cloud text-green-400"></i> En línea';
+        } else if (e.enLinea) {
+          el.innerHTML = `<i class="fa-solid fa-rotate fa-spin text-sky-400"></i> Subiendo ${e.pendientes}`;
+        } else {
+          el.innerHTML = `<i class="fa-solid fa-plug-circle-xmark text-red-400"></i> Sin internet${e.pendientes ? ` • ${e.pendientes} por subir` : ''}`;
+        }
+        el.title = e.ultimoError || `Última sincronización: ${e.ultimaSyncOk ? new Date(e.ultimaSyncOk).toLocaleString('es-CO') : 'nunca'}`;
+      } catch (err) {
+        el.classList.remove('hidden');
+        el.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i> Programa sin respuesta';
+      }
+    }
+    actualizarIndicadorSync();
+    setInterval(actualizarIndicadorSync, 10000);
 
     window.onload = async () => {
       // Verificar sesión almacenada

@@ -7,12 +7,7 @@ const { Server } = require('socket.io');
 const path = require('path');
 const fs = require('fs');
 
-let createClient = null;
-try {
-  createClient = require('@supabase/supabase-js').createClient;
-} catch (e) {
-  console.log("ℹ️ Operando en modo local (sin librería Supabase instalada).");
-}
+const crearSync = require('./sync');
 
 const app = express();
 const server = http.createServer(app);
@@ -23,18 +18,33 @@ app.use(express.urlencoded({ limit: '15mb', extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/img', express.static(path.join(__dirname, 'public', 'img')));
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://rwoioajzmkjtaveosgyh.supabase.co').trim();
-const SUPABASE_KEY = (process.env.SUPABASE_KEY || '').trim();
+// Librerías servidas desde el propio programa (funcionan sin internet)
+const carpetaPaquete = (p) => {
+  const directa = path.join(__dirname, 'node_modules', p);
+  if (fs.existsSync(directa)) return directa;
+  return path.dirname(require.resolve(p + '/package.json'));
+};
+const servirVendor = (ruta, paquete, sub = '') => {
+  try { app.use(ruta, express.static(path.join(carpetaPaquete(paquete), sub), { maxAge: '7d' })); }
+  catch (e) { console.error(`⚠️ Falta la librería ${paquete}. Ejecuta npm install.`); }
+};
+servirVendor('/vendor/fontawesome', '@fortawesome/fontawesome-free');
+servirVendor('/vendor/chartjs', 'chart.js', 'dist');
+servirVendor('/vendor/xlsx', 'xlsx', 'dist');
+servirVendor('/vendor/fonts/montserrat', '@fontsource/montserrat');
+servirVendor('/vendor/fonts/caveat', '@fontsource/caveat');
 
-let supabase = null;
-if (createClient && SUPABASE_URL && SUPABASE_KEY && !SUPABASE_KEY.includes('PEGA_AQUI')) {
+// Códigos QR generados en el propio programa (antes usaban un servicio de internet)
+app.get('/api/qr', async (req, res) => {
   try {
-    supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
-    console.log("✓ Cliente Supabase conectado.");
-  } catch (err) {
-    supabase = null;
+    const QRCode = require('qrcode');
+    const size = Math.min(Math.max(parseInt(req.query.size) || 200, 80), 800);
+    const png = await QRCode.toBuffer(String(req.query.data || '').slice(0, 1000) || ' ', { width: size, margin: 1 });
+    res.type('png').set('Cache-Control', 'public, max-age=86400').send(png);
+  } catch (e) {
+    res.status(500).send('No se pudo generar el QR');
   }
-}
+});
 
 // En la app instalada (Electron) la carpeta del programa es de solo lectura,
 // por eso main.js indica una carpeta de datos del usuario con ARY_DATA_DIR.
@@ -187,59 +197,34 @@ if (!Array.isArray(DB.pedidos)) DB.pedidos = [];
 if (!Array.isArray(DB.gastos)) DB.gastos = [];
 if (!DB.nomina) DB.nomina = DB_DEFAULT.nomina;
 
-function guardarDB(claveModificada = null) {
+function guardarArchivoLocal() {
   try {
     fs.writeFileSync(DATA_FILE, JSON.stringify(DB, null, 2));
   } catch (err) {
     console.error('⚠️ No se pudo guardar data.json:', err.message);
   }
-
-  if (supabase && claveModificada && DB[claveModificada]) {
-    try {
-      supabase.from('configuracion').upsert({
-        clave: claveModificada,
-        datos: DB[claveModificada],
-        updated_at: new Date().toISOString()
-      }).then(null, () => {});
-    } catch (e) {}
-  }
 }
 
-async function sincronizarConSupabase() {
-  if (!supabase) return;
-  try {
-    const { data: configData } = await supabase.from('configuracion').select('*');
-    if (configData && configData.length > 0) {
-      configData.forEach(row => {
-        if (row.clave && row.datos) DB[row.clave] = row.datos;
-      });
-    }
-
-    const { data: pedidosDb } = await supabase.from('pedidos').select('*').order('timestamp', { ascending: false }).limit(200);
-    if (pedidosDb && pedidosDb.length > 0) {
-      DB.pedidos = pedidosDb.map(p => ({
-        id: p.id,
-        numero: p.numero,
-        fecha: p.fecha,
-        hora: p.hora,
-        timestamp: Number(p.timestamp),
-        cliente: p.cliente,
-        modalidad: p.modalidad,
-        items: p.items,
-        metodoPago: p.metodo_pago,
-        subtotal: Number(p.subtotal),
-        costoEnvio: Number(p.costo_envio),
-        descuento: Number(p.descuento),
-        total: Number(p.total),
-        estado: p.estado,
-        motivoCancelacion: p.motivo_cancelacion || p.motivoCancelacion || '',
-        turnoId: p.turno_id,
-        origen: p.origen
-      }));
-      DB.contadorPedido = DB.pedidos.length;
-    }
-  } catch (err) {}
+// Guarda en el computador y anota el cambio para subirlo a la nube
+function guardarDB(claveModificada = null) {
+  guardarArchivoLocal();
+  if (claveModificada) sync.marcarConfig(claveModificada);
 }
+
+// Guarda un pedido nuevo o modificado y lo anota para la nube
+function guardarPedido(pedido) {
+  guardarArchivoLocal();
+  if (pedido && pedido.id) sync.marcarPedido(pedido.id);
+}
+
+const sync = crearSync({
+  dataDir: DATA_DIR,
+  getDB: () => DB,
+  guardarLocal: guardarArchivoLocal,
+  // Pedidos que llegan desde otro equipo (ej. menú web en la nube)
+  onPedidoNuevo: (p) => io.emit('pedido-creado', p),
+  onPedidoActualizado: (p) => io.emit('estado-actualizado', { id: p.id, nuevoEstado: p.estado, pedido: p })
+});
 
 function obtenerMinutosDiaColombia() {
   try {
@@ -328,7 +313,8 @@ function registrarPedidoEnSistema(pedidoData) {
     const now = new Date();
     const nuevoPedido = {
       id: `ORD-${Date.now()}`,
-      numero: `#${String(DB.contadorPedido).padStart(3, '0')}`,
+      // PREFIJO_PEDIDOS (opcional) distingue los pedidos de otro equipo, ej. W en el servidor del menú web
+      numero: `#${(process.env.PREFIJO_PEDIDOS || '').trim()}${String(DB.contadorPedido).padStart(3, '0')}`,
       fecha: fechaCO(),
       hora: horaCO(),
       timestamp: Date.now(),
@@ -370,35 +356,14 @@ function registrarPedidoEnSistema(pedidoData) {
     }
 
     DB.pedidos.unshift(nuevoPedido);
-    guardarDB();
-
-    if (supabase) {
-      supabase.from('pedidos').insert([{
-        id: nuevoPedido.id,
-        numero: nuevoPedido.numero,
-        fecha: nuevoPedido.fecha,
-        hora: nuevoPedido.hora,
-        timestamp: nuevoPedido.timestamp,
-        cliente: nuevoPedido.cliente,
-        modalidad: nuevoPedido.modalidad,
-        items: nuevoPedido.items,
-        metodo_pago: nuevoPedido.metodoPago,
-        subtotal: nuevoPedido.subtotal,
-        costo_envio: nuevoPedido.costoEnvio,
-        descuento: nuevoPedido.descuento || 0,
-        total: nuevoPedido.total,
-        estado: nuevoPedido.estado,
-        motivo_cancelacion: '',
-        turno_id: nuevoPedido.turnoId,
-        origen: nuevoPedido.origen || 'Web/POS'
-      }]).then(null, () => {});
-    }
+    guardarPedido(nuevoPedido);
 
     io.emit('pedido-creado', nuevoPedido);
     return nuevoPedido;
   } catch (err) {
     const fallback = { id: `ORD-${Date.now()}`, numero: `#${String(Date.now()).slice(-3)}`, total: pedidoData.total || 0, estado: 'PENDIENTE', ...pedidoData };
     DB.pedidos.unshift(fallback);
+    guardarPedido(fallback);
     io.emit('pedido-creado', fallback);
     return fallback;
   }
@@ -478,19 +443,7 @@ app.put('/api/pedidos/:id', (req, res) => {
     pedido.total = Math.max(0, pedido.subtotal + envio - pedido.descuento);
   }
   pedido.editado = { fecha: new Date().toISOString(), por: (req.body && req.body.editadoPor) || 'Admin' };
-  guardarDB();
-
-  if (supabase) {
-    try {
-      supabase.from('pedidos').update({
-        items: pedido.items,
-        metodo_pago: pedido.metodoPago,
-        subtotal: pedido.subtotal,
-        descuento: pedido.descuento || 0,
-        total: pedido.total
-      }).eq('id', pedido.id).then(null, () => {});
-    } catch (e) {}
-  }
+  guardarPedido(pedido);
 
   io.emit('estado-actualizado', { id: pedido.id, nuevoEstado: pedido.estado, pedido });
   res.json({ ok: true, pedido });
@@ -506,14 +459,7 @@ app.post('/api/pedidos/:id/cancelar', (req, res) => {
     pedido.estado = 'CANCELADO';
     pedido.motivoCancelacion = (motivo || 'Cancelado por cocina').trim();
     devolverInventarioCancelado(pedido.items || [], pedido.modalidad);
-    guardarDB();
-
-    if (supabase) {
-      supabase.from('pedidos').update({
-        estado: 'CANCELADO',
-        motivo_cancelacion: pedido.motivoCancelacion
-      }).eq('id', pedido.id).then(null, () => {});
-    }
+    guardarPedido(pedido);
 
     io.emit('estado-actualizado', { id: pedido.id, nuevoEstado: 'CANCELADO', pedido });
   }
@@ -838,11 +784,37 @@ app.post('/api/caja/cerrar', (req, res) => {
   if (!Array.isArray(DB.historialTurnos)) DB.historialTurnos = [];
   DB.historialTurnos.unshift(turnoCerrado);
   DB.turnoActual = null;
-  guardarDB();
+  guardarDB('historialTurnos');
   res.json({ ok: true, resumenCierre: turnoCerrado });
 });
 
 app.get('/api/caja/historial', (req, res) => res.json(DB.historialTurnos || []));
+
+// SINCRONIZACIÓN CON LA NUBE
+app.get('/api/sync/estado', (req, res) => {
+  const os = require('os');
+  const ips = Object.values(os.networkInterfaces()).flat()
+    .filter(i => i && i.family === 'IPv4' && !i.internal).map(i => `http://${i.address}:${PORT}`);
+  res.json({ ...sync.obtenerEstado(), direccionesLocales: ips });
+});
+
+app.post('/api/sync/ahora', async (req, res) => {
+  await sync.ciclo().catch(() => {});
+  res.json(sync.obtenerEstado());
+});
+
+app.post('/api/admin/sync/config', async (req, res) => {
+  try {
+    const { supabaseUrl, supabaseKey } = req.body || {};
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(String(supabaseUrl || '').trim())) {
+      return res.status(400).json({ ok: false, error: 'La URL debe ser como https://xxxx.supabase.co' });
+    }
+    const estado = await sync.configurar({ supabaseUrl, supabaseKey });
+    res.json({ ok: true, ...estado });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
 
 // BOT DE WHATSAPP (respuestas fijas, ver bot.js)
 const crearBot = require('./bot');
@@ -874,10 +846,7 @@ io.on('connection', (socket) => {
     const pedido = DB.pedidos.find(p => p.id === id);
     if (pedido) {
       pedido.estado = nuevoEstado;
-      guardarDB();
-      if (supabase) {
-        supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', id).then(null, () => {});
-      }
+      guardarPedido(pedido);
       io.emit('estado-actualizado', { id, nuevoEstado, pedido });
     }
   });
@@ -889,14 +858,7 @@ io.on('connection', (socket) => {
       pedido.estado = 'CANCELADO';
       pedido.motivoCancelacion = (motivo || 'Rechazado por cocina').trim();
       devolverInventarioCancelado(pedido.items || [], pedido.modalidad);
-      guardarDB();
-
-      if (supabase) {
-        supabase.from('pedidos').update({ 
-          estado: 'CANCELADO',
-          motivo_cancelacion: pedido.motivoCancelacion
-        }).eq('id', id).then(null, () => {});
-      }
+      guardarPedido(pedido);
 
       io.emit('estado-actualizado', { 
         id, 
@@ -908,7 +870,11 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') console.error(`⛔ El puerto ${PORT} ya está en uso. ¿El programa ya está abierto?`);
+  else console.error('⛔ Error del servidor:', err.message);
+});
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`✓ Servidor activo en puerto ${PORT}`);
-  sincronizarConSupabase().then(null, () => {});
+  sync.iniciar();
 });

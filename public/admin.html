@@ -11,10 +11,10 @@
   <meta name="apple-mobile-web-app-title" content="Ary Admin">
   <link rel="apple-touch-icon" href="/img/mascota.png">
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="/vendor/tailwind.css">
+  <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
+  <script src="/vendor/chartjs/chart.umd.min.js"></script>
+  <script src="/vendor/xlsx/xlsx.full.min.js"></script>
 
   <style>
     @media print {
@@ -120,6 +120,11 @@
 
           <button onclick="mostrarVista('backup')" id="nav-backup" class="w-full flex items-center gap-3 p-2 text-stone-400 hover:bg-neutral-800 font-bold rounded-xl text-left transition">
             <i class="fa-solid fa-shield-halved text-cyan-400"></i> Backup & Protección
+          </button>
+
+          <button onclick="mostrarVista('sync')" id="nav-sync" class="w-full flex items-center gap-3 p-2 text-stone-400 hover:bg-neutral-800 font-bold rounded-xl text-left transition">
+            <i class="fa-solid fa-cloud text-sky-400"></i> Nube & Sincronización
+            <span id="nav-sync-punto" class="ml-auto w-2.5 h-2.5 rounded-full bg-stone-600"></span>
           </button>
         </nav>
       </div>
@@ -597,6 +602,52 @@
         </div>
       </section>
 
+      <!-- 12. NUBE Y SINCRONIZACIÓN -->
+      <section id="vista-sync" class="hidden space-y-6">
+        <div>
+          <h1 class="text-2xl font-black text-sky-400 flex items-center gap-2"><i class="fa-solid fa-cloud"></i> Nube & Sincronización</h1>
+          <p class="text-xs text-stone-400 mt-1">El programa siempre funciona en este computador, con o sin internet. Cuando hay conexión, envía automáticamente a la nube los pedidos y cambios pendientes, y descarga los pedidos hechos desde el menú web.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+          <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl space-y-1">
+            <span class="text-stone-400 font-bold uppercase text-[10px]">Estado</span>
+            <div id="sync-estado-texto" class="text-xl font-black">--</div>
+            <div id="sync-estado-detalle" class="text-stone-400"></div>
+          </div>
+          <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl space-y-1">
+            <span class="text-stone-400 font-bold uppercase text-[10px]">Cambios pendientes por subir</span>
+            <div id="sync-pendientes" class="text-xl font-black text-yellow-400">0</div>
+            <div id="sync-ultima" class="text-stone-400"></div>
+          </div>
+          <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl space-y-2">
+            <span class="text-stone-400 font-bold uppercase text-[10px]">Abrir desde otros dispositivos (misma red Wi-Fi)</span>
+            <div id="sync-ips" class="font-mono text-yellow-300 space-y-0.5"></div>
+            <div class="text-[10px] text-stone-500">Ej: agrega <span class="font-mono">/cocina.html</span> en la tablet de cocina.</div>
+          </div>
+        </div>
+
+        <button onclick="sincronizarAhora()" id="btn-sync-ahora" class="bg-sky-500 hover:bg-sky-400 text-black px-5 py-2.5 rounded-xl text-xs font-black shadow-lg">
+          <i class="fa-solid fa-rotate"></i> Sincronizar ahora
+        </button>
+
+        <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl space-y-3 max-w-xl text-xs">
+          <h3 class="font-black text-white text-sm">Conexión con Supabase</h3>
+          <p class="text-stone-400">Encuéntralos en Supabase → <b>Project Settings → API</b>. Al conectar por primera vez se descarga el menú y la configuración guardados en la nube, y se suben los pedidos de este computador (no se borra ningún pedido).</p>
+          <div id="sync-aviso-entorno" class="hidden bg-amber-950/50 border border-amber-700 text-amber-200 p-2 rounded-lg">La conexión está definida por variables de entorno del servidor.</div>
+          <div>
+            <label class="block font-bold text-stone-300 mb-1">URL del proyecto</label>
+            <input type="text" id="sync-url" placeholder="https://xxxx.supabase.co" value="https://rwoioajzmkjtaveosgyh.supabase.co" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white font-mono">
+          </div>
+          <div>
+            <label class="block font-bold text-stone-300 mb-1">Clave API (anon / service_role)</label>
+            <input type="password" id="sync-key" placeholder="Pega aquí la clave (déjala vacía para conservar la actual)" autocomplete="off" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white font-mono">
+          </div>
+          <button onclick="guardarConfigSync()" class="bg-yellow-400 hover:bg-yellow-300 text-black px-5 py-2.5 rounded-xl font-black">Guardar y conectar</button>
+          <div id="sync-aviso-columnas" class="hidden text-[11px] text-amber-300"></div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -889,7 +940,8 @@
     }
 
     function mostrarVista(vista) {
-      const vistas = ['reportes', 'historial', 'menu', 'gastos', 'costos', 'nomina', 'inventario', 'cupones', 'qr-mesas', 'barrios', 'usuarios', 'backup'];
+      const vistas = ['reportes', 'historial', 'menu', 'gastos', 'costos', 'nomina', 'inventario', 'cupones', 'qr-mesas', 'barrios', 'usuarios', 'backup', 'sync'];
+      if (vista === 'sync') cargarEstadoSync(true);
       vistas.forEach(v => {
         const el = document.getElementById(`vista-${v}`);
         if (el) el.classList.toggle('hidden', v !== vista);
@@ -1948,7 +2000,7 @@
       let htmlCards = '';
       for (let i = 1; i <= totalMesas; i++) {
         const mesaUrl = `${baseUrl}/?mesa=${i}`;
-        const qrImgSrc = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(mesaUrl)}&margin=1`;
+        const qrImgSrc = `/api/qr?size=180&data=${encodeURIComponent(mesaUrl)}`;
         htmlCards += `
           <div class="card-qr-mesa bg-white text-black p-4 rounded-3xl text-center border-4 border-yellow-400 flex flex-col items-center justify-between shadow-xl">
             <div>
@@ -2162,6 +2214,62 @@
       const res = await fetch('/api/admin/cambiar-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pinActual, nuevoPin }) });
       const data = await res.json();
       if (data.ok) { alert('✓ PIN cambiado'); cerrarModalCambiarPin(); } else alert(data.error);
+    }
+
+    // ==========================================
+    // NUBE & SINCRONIZACIÓN
+    // ==========================================
+    const fechaCorta = iso => iso ? new Date(iso).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca';
+
+    function pintarEstadoSync(e) {
+      const punto = document.getElementById('nav-sync-punto');
+      if (punto) punto.className = `ml-auto w-2.5 h-2.5 rounded-full ${!e.configurado ? 'bg-stone-600' : e.enLinea ? 'bg-green-500' : 'bg-red-500'}`;
+      if (document.getElementById('vista-sync').classList.contains('hidden')) return;
+
+      const txt = document.getElementById('sync-estado-texto');
+      if (!e.configurado) { txt.innerText = '⚪ Solo local'; txt.className = 'text-xl font-black text-stone-300'; }
+      else if (e.enLinea) { txt.innerText = '🟢 Conectado'; txt.className = 'text-xl font-black text-green-400'; }
+      else { txt.innerText = '🔴 Sin conexión'; txt.className = 'text-xl font-black text-red-400'; }
+      document.getElementById('sync-estado-detalle').innerText = !e.configurado
+        ? 'Configura Supabase abajo para respaldar en la nube.'
+        : (e.ultimoError ? `${e.ultimoError}. Se reintenta automáticamente cada 20 segundos.` : (e.url || ''));
+      document.getElementById('sync-pendientes').innerText = `${e.pendientes} (${e.pedidosPendientes} pedidos, ${e.configPendiente} ajustes)`;
+      document.getElementById('sync-ultima').innerText = `Última sincronización: ${fechaCorta(e.ultimaSyncOk)}`;
+      document.getElementById('sync-ips').innerHTML = (e.direccionesLocales || []).map(u => `<div>${u}</div>`).join('') || '<div class="text-stone-500">Sin red local</div>';
+      document.getElementById('sync-aviso-entorno').classList.toggle('hidden', !e.configuradoPorEntorno);
+      if (e.url) document.getElementById('sync-url').value = e.url;
+      const avisoCol = document.getElementById('sync-aviso-columnas');
+      if (e.columnasNoDisponibles && e.columnasNoDisponibles.length) {
+        avisoCol.classList.remove('hidden');
+        avisoCol.innerText = `ℹ️ La tabla "pedidos" de Supabase no tiene las columnas: ${e.columnasNoDisponibles.join(', ')}. La nota general no se guarda en la nube hasta que se agreguen (tipo text / jsonb).`;
+      } else avisoCol.classList.add('hidden');
+    }
+
+    async function cargarEstadoSync() {
+      try { pintarEstadoSync(await (await fetch('/api/sync/estado')).json()); } catch (e) {}
+    }
+    setInterval(cargarEstadoSync, 10000);
+
+    async function sincronizarAhora() {
+      const btn = document.getElementById('btn-sync-ahora');
+      btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-rotate fa-spin"></i> Sincronizando...';
+      try { await fetch('/api/sync/ahora', { method: 'POST' }); } catch (e) {}
+      await cargarEstadoSync();
+      btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Sincronizar ahora';
+    }
+
+    async function guardarConfigSync() {
+      const supabaseUrl = document.getElementById('sync-url').value.trim();
+      const supabaseKey = document.getElementById('sync-key').value.trim();
+      const res = await fetch('/api/admin/sync/config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ supabaseUrl, supabaseKey })
+      });
+      const data = await res.json();
+      if (!data.ok) return alert(data.error || 'No se pudo guardar.');
+      document.getElementById('sync-key').value = '';
+      await cargarEstadoSync();
+      alert(data.enLinea ? '✓ Conectado a la nube y sincronizado.' : `Configuración guardada, pero no se pudo conectar: ${data.ultimoError || 'revisa la URL y la clave'}. Se reintentará automáticamente.`);
     }
 
     function exportarExcel() {

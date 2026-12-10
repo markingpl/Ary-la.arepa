@@ -11,10 +11,10 @@
   <meta name="apple-mobile-web-app-title" content="Ary la Arepa">
   <link rel="apple-touch-icon" href="/img/mascota.png">
 
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/vendor/tailwind.css">
   <script src="/socket.io/socket.io.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Montserrat:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
+  <link href="/vendor/fonts.css" rel="stylesheet">
   
   <style>
     * { touch-action: manipulation; }
@@ -355,7 +355,7 @@
 
     function intentarCargarQR(img) {
       if (img.src.endsWith('.png')) img.src = '/img/qr-pago.jpg';
-      else img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=3215035691';
+      else img.src = '/api/qr?size=200&data=3215035691';
     }
 
     window.onload = async () => {
