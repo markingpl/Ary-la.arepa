@@ -607,13 +607,19 @@
               </div>
               <div>
                 <h3 class="font-black text-white text-sm">Importar Pedidos Recuperados</h3>
-                <p class="text-xs text-stone-400">Agrega pedidos desde un archivo de recuperación <b>sin borrar</b> nada de lo que ya existe. Los pedidos que ya estén se saltan.</p>
+                <p class="text-xs text-stone-400">Agrega pedidos desde un archivo de recuperación <b>sin borrar</b> nada de lo que ya existe. Los pedidos que ya estén se saltan. Acepta respaldos de dispositivo (.json) y los registros (logs) de Render copiados en un archivo .txt.</p>
               </div>
             </div>
-            <label class="block w-full md:w-auto md:inline-block bg-green-600 hover:bg-green-500 text-black px-5 py-3 rounded-xl font-black text-xs uppercase text-center cursor-pointer transition shadow">
-              <i class="fa-solid fa-file-import mr-1"></i> Seleccionar archivo de pedidos
-              <input type="file" accept=".json" onchange="importarPedidosDesdeArchivo(event)" class="hidden">
-            </label>
+            <div class="flex flex-col md:flex-row gap-2">
+              <label class="block w-full md:w-auto md:inline-block bg-green-600 hover:bg-green-500 text-black px-5 py-3 rounded-xl font-black text-xs uppercase text-center cursor-pointer transition shadow">
+                <i class="fa-solid fa-file-import mr-1"></i> Seleccionar archivo de pedidos
+                <input type="file" accept=".json,.txt,.log" onchange="importarPedidosDesdeArchivo(event)" class="hidden">
+              </label>
+              <button onclick="descargarRespaldoDispositivo()" class="w-full md:w-auto bg-neutral-800 hover:bg-neutral-700 border border-stone-700 text-green-400 px-5 py-3 rounded-xl font-black text-xs uppercase transition">
+                <i class="fa-solid fa-mobile-screen mr-1"></i> Descargar pedidos guardados en este dispositivo
+              </button>
+            </div>
+            <p class="text-[11px] text-stone-500">Cada pantalla del POS, cocina, domicilios y admin guarda una copia de los pedidos de los últimos 30 días y se los devuelve sola al servidor si este los pierde.</p>
           </div>
         </div>
       </section>
@@ -2242,9 +2248,22 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = async (e) => {
-        let datos;
-        try { datos = JSON.parse(e.target.result); } catch (err) { return alert('El archivo no es válido.'); }
-        const pedidos = Array.isArray(datos) ? datos : (datos.pedidos || []);
+        const texto = String(e.target.result || '');
+        let pedidos = [];
+        if (texto.includes('RESPALDO_PEDIDO ')) {
+          // Registros (logs) del servidor: se toma la última versión de cada pedido
+          const porId = {};
+          texto.split(/\r?\n/).forEach(linea => {
+            const i = linea.indexOf('RESPALDO_PEDIDO ');
+            if (i < 0) return;
+            try { const p = JSON.parse(linea.slice(i + 16)); if (p && p.id) porId[p.id] = p; } catch (err) {}
+          });
+          pedidos = Object.values(porId);
+        } else {
+          let datos;
+          try { datos = JSON.parse(texto); } catch (err) { return alert('El archivo no es válido.'); }
+          pedidos = Array.isArray(datos) ? datos : (datos.pedidos || []);
+        }
         if (!pedidos.length) return alert('El archivo no tiene pedidos.');
         const total = pedidos.reduce((a, p) => a + (Number(p.total) || 0), 0);
         const fechas = [...new Set(pedidos.map(p => p.fecha).filter(Boolean))].join(', ');
@@ -2354,5 +2373,6 @@
       XLSX.writeFile(wb, `Ventas_${new Date().toISOString().split('T')[0]}.xlsx`);
     }
   </script>
+  <script src="/respaldo.js"></script>
 </body>
 </html>

@@ -167,11 +167,47 @@ const DB_DEFAULT = {
   historialTurnos: []
 };
 
+// Copias automáticas: una por día en la carpeta "copias" (se guardan las últimas 30)
+const COPIAS_DIR = path.join(DATA_DIR, 'copias');
+const MAX_COPIAS = 30;
+
+// Lee data.json. Si está dañado (ej. se apagó el equipo mientras guardaba) NO se
+// empieza con el historial vacío: se aparta el archivo dañado y se usa la copia más reciente.
+function leerDatosGuardados() {
+  const leer = (archivo) => {
+    const d = JSON.parse(fs.readFileSync(archivo, 'utf-8'));
+    if (!d || typeof d !== 'object') throw new Error('contenido inválido');
+    return d;
+  };
+  if (fs.existsSync(DATA_FILE)) {
+    try { return leer(DATA_FILE); }
+    catch (e) {
+      const apartado = path.join(DATA_DIR, `data.danado-${Date.now()}.json`);
+      try { fs.renameSync(DATA_FILE, apartado); } catch (e2) {}
+      console.error(`⚠️ data.json estaba dañado (${e.message}). Se apartó como ${path.basename(apartado)}.`);
+    }
+  }
+  const candidatos = [`${DATA_FILE}.tmp`];
+  try {
+    fs.readdirSync(COPIAS_DIR).filter(f => /^data-.*\.json$/.test(f)).sort().reverse()
+      .forEach(f => candidatos.push(path.join(COPIAS_DIR, f)));
+  } catch (e) {}
+  for (const archivo of candidatos) {
+    if (!fs.existsSync(archivo)) continue;
+    try {
+      const d = leer(archivo);
+      console.log(`✓ Datos recuperados desde ${path.relative(DATA_DIR, archivo)}`);
+      return d;
+    } catch (e) {}
+  }
+  return null;
+}
+
 // Carga con fusión segura
 let DB = DB_DEFAULT;
-if (fs.existsSync(DATA_FILE)) {
+{
   try {
-    const dataGuardada = JSON.parse(fs.readFileSync(DATA_FILE, 'utf-8'));
+    const dataGuardada = leerDatosGuardados();
     if (dataGuardada && typeof dataGuardada === 'object') {
       DB = {
         ...DB_DEFAULT,
@@ -197,9 +233,27 @@ if (!Array.isArray(DB.pedidos)) DB.pedidos = [];
 if (!Array.isArray(DB.gastos)) DB.gastos = [];
 if (!DB.nomina) DB.nomina = DB_DEFAULT.nomina;
 
+function copiaDiaria() {
+  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); // AAAA-MM-DD
+  const destino = path.join(COPIAS_DIR, `data-${hoy}.json`);
+  try {
+    fs.mkdirSync(COPIAS_DIR, { recursive: true });
+    fs.copyFileSync(DATA_FILE, destino); // la copia del día se actualiza con cada guardado
+    const viejas = fs.readdirSync(COPIAS_DIR).filter(f => /^data-.*\.json$/.test(f)).sort().reverse().slice(MAX_COPIAS);
+    viejas.forEach(f => { try { fs.unlinkSync(path.join(COPIAS_DIR, f)); } catch (e) {} });
+  } catch (e) {
+    console.error('⚠️ No se pudo hacer la copia diaria:', e.message);
+  }
+}
+
 function guardarArchivoLocal() {
   try {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(DB, null, 2));
+    // Se escribe primero en un archivo temporal y luego se reemplaza: si el equipo
+    // se apaga a mitad del guardado, data.json no queda dañado.
+    const tmp = `${DATA_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(DB, null, 2));
+    fs.renameSync(tmp, DATA_FILE);
+    copiaDiaria();
   } catch (err) {
     console.error('⚠️ No se pudo guardar data.json:', err.message);
   }
@@ -214,7 +268,12 @@ function guardarDB(claveModificada = null) {
 // Guarda un pedido nuevo o modificado y lo anota para la nube
 function guardarPedido(pedido) {
   guardarArchivoLocal();
-  if (pedido && pedido.id) sync.marcarPedido(pedido.id);
+  if (pedido && pedido.id) {
+    sync.marcarPedido(pedido.id);
+    // Respaldo de emergencia: cada pedido queda escrito en los registros (logs) del
+    // servidor, en una línea que se puede copiar e importar si todo lo demás falla.
+    try { console.log('RESPALDO_PEDIDO ' + JSON.stringify(pedido)); } catch (e) {}
+  }
 }
 
 const sync = crearSync({
@@ -584,6 +643,9 @@ app.post('/api/admin/importar-pedidos', (req, res) => {
 
   if (agregados.length) {
     DB.pedidos.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+    // Evitar que los pedidos nuevos repitan números de los recuperados
+    const maxNumero = DB.pedidos.reduce((m, p) => Math.max(m, parseInt(String(p.numero || '').replace(/\D/g, '')) || 0), 0);
+    DB.contadorPedido = Math.max(Number(DB.contadorPedido) || 0, maxNumero);
     guardarArchivoLocal();
     agregados.forEach(p => sync.marcarPedido(p.id));
   }
@@ -824,7 +886,8 @@ app.get('/api/sync/estado', (req, res) => {
   const os = require('os');
   const ips = Object.values(os.networkInterfaces()).flat()
     .filter(i => i && i.family === 'IPv4' && !i.internal).map(i => `http://${i.address}:${PORT}`);
-  res.json({ ...sync.obtenerEstado(), direccionesLocales: ips });
+  // En Render (disco que se borra) la nube es obligatoria
+  res.json({ ...sync.obtenerEstado(), nubeObligatoria: Boolean(process.env.RENDER), direccionesLocales: ips });
 });
 
 app.post('/api/sync/ahora', async (req, res) => {

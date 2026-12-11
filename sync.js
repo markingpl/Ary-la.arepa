@@ -328,7 +328,10 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
       ultimaSyncOk: cola.ultimaSyncOk,
       ultimoIntento: estado.ultimoIntento,
       ultimoError: estado.ultimoError,
-      columnasNoDisponibles: cola.columnasNoDisponibles
+      columnasNoDisponibles: cola.columnasNoDisponibles,
+      // Ya se descargó el historial de la nube (o no hay nube): los dispositivos
+      // pueden comparar sus copias con el servidor sin pisar datos más nuevos
+      historialListo: !configurado() || historialCompleto
     };
   }
 
