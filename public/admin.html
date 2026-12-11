@@ -428,9 +428,12 @@
         <div class="flex flex-wrap justify-between items-center gap-4">
           <div>
             <h1 class="text-2xl font-black text-yellow-400">Control de Insumos & Porciones</h1>
-            <p class="text-xs text-stone-400">Define gramos o unidades por porción y mira cuántas arepas puedes armar en tiempo real.</p>
+            <p class="text-xs text-stone-400">Define gramos o unidades por porción y mira cuántas arepas puedes armar en tiempo real. Marca como "empaque" los bowls o bolsas que se gastan en cada domicilio.</p>
           </div>
           <div class="flex gap-2">
+            <button onclick="agregarInsumo()" class="bg-yellow-400 hover:bg-yellow-300 text-black px-4 py-2.5 rounded-xl text-xs font-black shadow-lg flex items-center gap-2">
+              <i class="fa-solid fa-plus"></i> Agregar Insumo
+            </button>
             <button onclick="guardarInventarioAdmin(true)" class="bg-neutral-800 hover:bg-neutral-700 border border-stone-700 text-stone-200 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2">
               <i class="fa-solid fa-floppy-disk"></i> Guardar Existencias
             </button>
@@ -461,6 +464,22 @@
             </thead>
             <tbody id="tabla-inventario" class="divide-y divide-stone-800"></tbody>
           </table>
+          <p id="inventario-vacio" class="hidden p-6 text-center text-stone-500 text-xs">Aún no hay insumos. Usa "Agregar Insumo" para empezar.</p>
+        </div>
+
+        <!-- Recetas: qué insumos gasta cada arepa (se descuentan solos al vender) -->
+        <div class="bg-neutral-900 border border-stone-800 rounded-2xl p-5 space-y-4 shadow-lg">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 class="font-black text-yellow-400 text-sm"><i class="fa-solid fa-book-open"></i> Recetas (descuento automático de inventario)</h3>
+              <p class="text-[11px] text-stone-400">Elige una arepa o bebida y escribe cuánto gasta de cada insumo por unidad vendida.</p>
+            </div>
+            <div class="flex gap-2 items-center">
+              <select id="receta-producto" onchange="renderRecetaAdmin()" class="bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white font-bold text-xs"></select>
+              <button onclick="guardarRecetaAdmin()" class="bg-yellow-400 hover:bg-yellow-300 text-black px-4 py-2.5 rounded-xl text-xs font-black">Guardar receta</button>
+            </div>
+          </div>
+          <div id="box-receta" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div>
         </div>
       </section>
 
@@ -788,15 +807,15 @@
       <div class="space-y-3 text-xs">
         <div>
           <label class="block font-bold text-stone-300 mb-1">PIN Actual *</label>
-          <input type="password" id="pin-actual-input" placeholder="••••" maxlength="6" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white font-mono text-center text-lg tracking-widest">
+          <input type="password" id="pin-actual-input" placeholder="••••" maxlength="4" inputmode="numeric" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white font-mono text-center text-lg tracking-widest">
         </div>
         <div>
           <label class="block font-bold text-stone-300 mb-1">Nuevo PIN (Mínimo 4 dígitos) *</label>
-          <input type="password" id="pin-nuevo-input" placeholder="••••" maxlength="6" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-yellow-400 font-mono text-center text-lg tracking-widest">
+          <input type="password" id="pin-nuevo-input" placeholder="••••" maxlength="4" inputmode="numeric" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-yellow-400 font-mono text-center text-lg tracking-widest">
         </div>
         <div>
           <label class="block font-bold text-stone-300 mb-1">Confirmar Nuevo PIN *</label>
-          <input type="password" id="pin-confirm-input" placeholder="••••" maxlength="6" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-yellow-400 font-mono text-center text-lg tracking-widest">
+          <input type="password" id="pin-confirm-input" placeholder="••••" maxlength="4" inputmode="numeric" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-yellow-400 font-mono text-center text-lg tracking-widest">
         </div>
       </div>
 
@@ -936,20 +955,17 @@
           await cargarDatosBase();
           mostrarVista('reportes');
         } else {
+          document.getElementById('pin-error').innerText = 'PIN incorrecto.';
           document.getElementById('pin-error').classList.remove('hidden');
           currentPin = '';
           updateDots();
         }
       } catch (err) {
-        if (currentPin === '1234') {
-          document.getElementById('pin-screen').classList.add('hidden');
-          await cargarDatosBase();
-          mostrarVista('reportes');
-        } else {
-          document.getElementById('pin-error').classList.remove('hidden');
-          currentPin = '';
-          updateDots();
-        }
+        // Sin conexión con el servidor no se puede verificar el PIN
+        document.getElementById('pin-error').innerText = 'No hay conexión con el servidor.';
+        document.getElementById('pin-error').classList.remove('hidden');
+        currentPin = '';
+        updateDots();
       }
     }
 
@@ -2059,36 +2075,123 @@
 
     async function guardarYGenerarMesas() {
       const total = parseInt(document.getElementById('input-total-mesas').value) || 8;
-      if (DB_LOCAL && DB_LOCAL.info) DB_LOCAL.info.numeroMesas = total;
-      await fetch('/api/admin/barrios', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ barrios: DB_LOCAL.barrios }) });
+      const r = await fetch('/api/admin/mesas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ numeroMesas: total }) }).then(r => r.json()).catch(() => ({}));
+      if (!r.ok) return alert(r.error || 'No se pudo guardar el número de mesas.');
+      if (DB_LOCAL && DB_LOCAL.info) DB_LOCAL.info.numeroMesas = r.numeroMesas;
+      document.getElementById('input-total-mesas').value = r.numeroMesas;
       generarQRsMesas();
-      alert(`✓ Guardados QRs para las ${total} mesas.`);
+      alert(`✓ Guardados QRs para las ${r.numeroMesas} mesas.`);
     }
 
     function renderInventarioAdmin() {
       const tabla = document.getElementById('tabla-inventario');
+      const lista = DB_LOCAL.inventario || (DB_LOCAL.inventario = []);
       let criticos = [];
-      tabla.innerHTML = (DB_LOCAL.inventario || []).map((item, idx) => {
-        const bajo = item.stockActual <= item.stockMinimo;
+      const u = it => it.unidad === 'gramos' ? 'g' : (it.unidad === 'ml' ? 'ml' : 'u');
+      const campo = (idx, prop, valor, extra = '') => `<input type="number" min="0" value="${valor}" onchange="DB_LOCAL.inventario[${idx}].${prop} = parseFloat(this.value) || 0; renderInventarioAdmin();" class="bg-neutral-800 border border-stone-700 p-2 rounded-xl text-white font-black w-24 text-xs text-center ${extra}">`;
+      tabla.innerHTML = lista.map((item, idx) => {
+        const bajo = (Number(item.stockActual) || 0) <= (Number(item.stockMinimo) || 0);
         if (bajo) criticos.push(item.nombre);
-        const porcion = item.porcionTamano || 1;
-        const porcionesDisponibles = Math.floor(item.stockActual / porcion);
+        const porcion = Number(item.porcionTamano) || 1;
+        const porcionesDisponibles = Math.floor((Number(item.stockActual) || 0) / porcion);
+        const nombreSeguro = String(item.nombre || '').replace(/"/g, '&quot;');
 
         return `
           <tr class="hover:bg-neutral-800/40">
-            <td class="p-3.5 font-bold text-white">${item.nombre}</td>
-            <td class="p-3.5"><span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${item.unidad === 'gramos' ? 'bg-blue-950 text-blue-400 border border-blue-800' : 'bg-purple-950 text-purple-400 border border-purple-800'}">${item.unidad.toUpperCase()}</span></td>
-            <td class="p-3.5 text-stone-300 font-semibold">${porcion} ${item.unidad === 'gramos' ? 'g' : 'u'} / porción</td>
-            <td class="p-3.5"><div class="flex items-center gap-1.5"><input type="number" value="${item.stockActual}" onchange="DB_LOCAL.inventario[${idx}].stockActual = parseFloat(this.value) || 0; renderInventarioAdmin();" class="bg-neutral-800 border border-stone-700 p-2 rounded-xl text-white font-black w-28 text-xs text-center"><span class="text-stone-400 text-[11px]">${item.unidad === 'gramos' ? 'g' : 'u'}</span></div></td>
+            <td class="p-3.5">
+              <input type="text" value="${nombreSeguro}" onchange="renombrarInsumo(${idx}, this.value)" class="bg-transparent border-b border-stone-700 focus:border-yellow-400 outline-none font-bold text-white w-40">
+              <label class="flex items-center gap-1.5 mt-1 text-[10px] text-stone-400 cursor-pointer" title="Se descuenta 1 por producto en domicilios, para llevar y Rappi">
+                <input type="checkbox" ${item.empaqueDomicilio ? 'checked' : ''} onchange="DB_LOCAL.inventario[${idx}].empaqueDomicilio = this.checked" class="accent-yellow-400"> Empaque de domicilio
+              </label>
+            </td>
+            <td class="p-3.5">
+              <select onchange="DB_LOCAL.inventario[${idx}].unidad = this.value; renderInventarioAdmin();" class="bg-neutral-800 border border-stone-700 p-1.5 rounded-lg text-[11px] font-black text-white">
+                ${['unidades', 'gramos', 'ml'].map(op => `<option value="${op}" ${item.unidad === op ? 'selected' : ''}>${op.toUpperCase()}</option>`).join('')}
+              </select>
+            </td>
+            <td class="p-3.5"><div class="flex items-center gap-1.5">${campo(idx, 'porcionTamano', porcion)}<span class="text-stone-400 text-[11px]">${u(item)}</span></div></td>
+            <td class="p-3.5"><div class="flex items-center gap-1.5">${campo(idx, 'stockActual', Number(item.stockActual) || 0, 'w-28')}<span class="text-stone-400 text-[11px]">${u(item)}</span></div></td>
             <td class="p-3.5 font-black text-yellow-400 text-sm">${porcionesDisponibles} porciones</td>
-            <td class="p-3.5 text-stone-400 font-semibold">${item.stockMinimo} ${item.unidad === 'gramos' ? 'g' : 'u'}</td>
+            <td class="p-3.5"><div class="flex items-center gap-1.5">${campo(idx, 'stockMinimo', Number(item.stockMinimo) || 0)}<span class="text-stone-400 text-[11px]">${u(item)}</span></div></td>
             <td class="p-3.5"><span class="px-2.5 py-1 rounded-full text-[10px] font-black ${bajo ? 'bg-red-950 text-red-400 border border-red-700 animate-pulse' : 'bg-green-950 text-green-400 border border-green-800'}">${bajo ? '⚠️ STOCK BAJO' : '✓ ÓPTIMO'}</span></td>
             <td class="p-3.5 text-center"><button onclick="eliminarInsumo(${idx})" class="text-red-400 hover:text-red-300 p-2 bg-red-950/40 border border-red-800/60 rounded-xl text-xs font-bold transition"><i class="fa-solid fa-trash-can"></i> Quitar</button></td>
           </tr>
         `;
       }).join('');
+      document.getElementById('inventario-vacio').classList.toggle('hidden', lista.length > 0);
       document.getElementById('alerta-stock-critico').classList.toggle('hidden', criticos.length === 0);
       if (criticos.length > 0) document.getElementById('lista-insumos-criticos').innerText = `Insumos por agotarse: ${criticos.join(', ')}`;
+      renderSelectorRecetas();
+    }
+
+    function agregarInsumo() {
+      const nombre = (prompt('Nombre del insumo (ej: Queso fundido, Carne desmechada, Bowl de domicilio):') || '').trim();
+      if (!nombre) return;
+      if ((DB_LOCAL.inventario || []).some(i => String(i.nombre).toLowerCase() === nombre.toLowerCase())) return alert('Ya existe un insumo con ese nombre.');
+      DB_LOCAL.inventario.push({ id: `inv-${Date.now()}`, nombre, unidad: 'unidades', porcionTamano: 1, stockActual: 0, stockMinimo: 0, empaqueDomicilio: false });
+      renderInventarioAdmin();
+      guardarInventarioAdmin(false);
+    }
+
+    function renombrarInsumo(idx, nombre) {
+      nombre = String(nombre || '').trim();
+      if (nombre) DB_LOCAL.inventario[idx].nombre = nombre;
+      renderInventarioAdmin();
+    }
+
+    async function eliminarInsumo(idx) {
+      const item = DB_LOCAL.inventario[idx];
+      if (!item || !confirm(`¿Quitar el insumo "${item.nombre}" del inventario? También se quitará de las recetas.`)) return;
+      DB_LOCAL.inventario.splice(idx, 1);
+      // Quitarlo de las recetas que lo usaban
+      Object.values(DB_LOCAL.recetas || {}).forEach(r => { delete r[item.id]; });
+      renderInventarioAdmin();
+      await guardarInventarioAdmin(false);
+      await fetch('/api/admin/recetas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recetas: DB_LOCAL.recetas || {} }) });
+    }
+
+    // ---------- Recetas ----------
+    function renderSelectorRecetas() {
+      const sel = document.getElementById('receta-producto');
+      if (!sel) return;
+      const previo = sel.value;
+      const nombres = [...(DB_LOCAL.productos || []), ...(DB_LOCAL.bebidas || [])].map(p => p.nombre);
+      sel.innerHTML = nombres.map(n => `<option value="${String(n).replace(/"/g, '&quot;')}">${n}</option>`).join('');
+      if (nombres.includes(previo)) sel.value = previo;
+      renderRecetaAdmin();
+    }
+
+    function renderRecetaAdmin() {
+      const box = document.getElementById('box-receta');
+      const producto = document.getElementById('receta-producto').value;
+      const inv = DB_LOCAL.inventario || [];
+      if (!producto) { box.innerHTML = '<p class="text-stone-500">Agrega arepas en el Editor de Menú.</p>'; return; }
+      if (!inv.length) { box.innerHTML = '<p class="text-stone-500">Primero agrega insumos al inventario.</p>'; return; }
+      const receta = (DB_LOCAL.recetas || {})[producto] || {};
+      box.innerHTML = inv.map(i => `
+        <label class="flex items-center justify-between gap-2 bg-neutral-800/70 border border-stone-700 p-2.5 rounded-xl">
+          <span class="font-bold text-stone-200 truncate">${i.nombre}</span>
+          <span class="flex items-center gap-1">
+            <input type="number" min="0" step="any" data-insumo="${i.id}" value="${receta[i.id] || ''}" placeholder="0" class="input-receta w-20 bg-neutral-900 border border-stone-600 p-1.5 rounded-lg text-yellow-400 font-black text-center">
+            <span class="text-stone-400 text-[10px] w-6">${i.unidad === 'gramos' ? 'g' : (i.unidad === 'ml' ? 'ml' : 'u')}</span>
+          </span>
+        </label>
+      `).join('');
+    }
+
+    async function guardarRecetaAdmin() {
+      const producto = document.getElementById('receta-producto').value;
+      if (!producto) return;
+      const receta = {};
+      document.querySelectorAll('.input-receta').forEach(inp => {
+        const v = parseFloat(inp.value);
+        if (v > 0) receta[inp.dataset.insumo] = v;
+      });
+      DB_LOCAL.recetas = DB_LOCAL.recetas || {};
+      if (Object.keys(receta).length) DB_LOCAL.recetas[producto] = receta;
+      else delete DB_LOCAL.recetas[producto];
+      const r = await fetch('/api/admin/recetas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recetas: DB_LOCAL.recetas }) }).then(r => r.json()).catch(() => ({}));
+      alert(r.ok ? `✓ Receta de "${producto}" guardada.` : 'No se pudo guardar la receta.');
     }
 
     async function guardarInventarioAdmin(notificar = true) {
@@ -2245,7 +2348,8 @@
       const pinActual = document.getElementById('pin-actual-input').value.trim();
       const nuevoPin = document.getElementById('pin-nuevo-input').value.trim();
       const confirmPin = document.getElementById('pin-confirm-input').value.trim();
-      if (nuevoPin !== confirmPin || nuevoPin.length < 4) return alert('Verifica los campos');
+      if (nuevoPin !== confirmPin) return alert('El PIN nuevo y la confirmación no coinciden.');
+      if (!/^\d{4}$/.test(nuevoPin)) return alert('El PIN debe tener exactamente 4 números.');
 
       const res = await fetch('/api/admin/cambiar-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pinActual, nuevoPin }) });
       const data = await res.json();

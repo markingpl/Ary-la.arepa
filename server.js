@@ -233,6 +233,8 @@ if (!Array.isArray(DB.clientesFrecuentes)) DB.clientesFrecuentes = [];
 if (!Array.isArray(DB.pedidos)) DB.pedidos = [];
 if (!Array.isArray(DB.gastos)) DB.gastos = [];
 if (!DB.nomina) DB.nomina = DB_DEFAULT.nomina;
+// Antes el bowl de domicilio (inv-8) se descontaba fijo; ahora se marca como "empaque" y se puede cambiar
+(DB.inventario || []).forEach(i => { if (i && i.id === 'inv-8' && i.empaqueDomicilio === undefined) i.empaqueDomicilio = true; });
 
 function copiaDiaria() {
   const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); // AAAA-MM-DD
@@ -317,6 +319,10 @@ app.get('/api/estado-horarios', (req, res) => {
   });
 });
 
+// Insumos marcados como "empaque de domicilio" se descuentan uno por producto en domicilio, para llevar o Rappi
+const esParaLlevar = (modalidad) => modalidad === 'Domicilio' || modalidad === 'Para Llevar' || modalidad === 'Rappi';
+const empaques = () => (DB.inventario || []).filter(i => i && i.empaqueDomicilio);
+
 function descontarInventarioPorPedido(items, modalidad) {
   if (!DB.recetas || !DB.inventario) return;
 
@@ -333,9 +339,8 @@ function descontarInventarioPorPedido(items, modalidad) {
     if (bebidaInsumo) bebidaInsumo.stockActual = Math.max(0, bebidaInsumo.stockActual - 1);
   });
 
-  if (modalidad === 'Domicilio' || modalidad === 'Para Llevar' || modalidad === 'Rappi') {
-    const bowl = DB.inventario.find(i => i.id === 'inv-8');
-    if (bowl) bowl.stockActual = Math.max(0, bowl.stockActual - (items ? items.length : 1));
+  if (esParaLlevar(modalidad)) {
+    empaques().forEach(e => { e.stockActual = Math.max(0, (Number(e.stockActual) || 0) - (items ? items.length : 1)); });
   }
 
   guardarDB('inventario');
@@ -356,9 +361,8 @@ function devolverInventarioCancelado(items, modalidad) {
     if (bebidaInsumo) bebidaInsumo.stockActual += 1;
   });
 
-  if (modalidad === 'Domicilio' || modalidad === 'Para Llevar' || modalidad === 'Rappi') {
-    const bowl = DB.inventario.find(i => i.id === 'inv-8');
-    if (bowl) bowl.stockActual += (items ? items.length : 1);
+  if (esParaLlevar(modalidad)) {
+    empaques().forEach(e => { e.stockActual = (Number(e.stockActual) || 0) + (items ? items.length : 1); });
   }
 
   guardarDB('inventario');
@@ -743,7 +747,8 @@ app.post('/api/admin/verificar-pin', (req, res) => {
 app.post('/api/admin/cambiar-pin', (req, res) => {
   const { pinActual, nuevoPin } = req.body;
   if (pinActual !== (DB.info.pinAdmin || "1234")) return res.status(401).json({ error: 'PIN actual no coincide' });
-  if (!nuevoPin || nuevoPin.length < 4) return res.status(400).json({ error: 'Mínimo 4 dígitos' });
+  // El teclado del panel verifica el PIN al llegar a 4 números: debe ser de 4 dígitos exactos
+  if (!/^\d{4}$/.test(String(nuevoPin || '').trim())) return res.status(400).json({ error: 'El PIN debe tener exactamente 4 números' });
 
   DB.info.pinAdmin = nuevoPin.trim();
   const u = DB.usuarios.find(x => x.rol === 'ADMIN');
@@ -756,6 +761,30 @@ app.post('/api/admin/cambiar-pin', (req, res) => {
 app.post('/api/admin/inventario', (req, res) => {
   if (Array.isArray(req.body.inventario)) { DB.inventario = req.body.inventario; guardarDB('inventario'); res.json({ ok: true }); }
   else res.status(400).json({ error: 'Inválido' });
+});
+
+// Recetas: { "Nombre de la arepa": { "inv-id": cantidad, ... } }
+app.post('/api/admin/recetas', (req, res) => {
+  const r = req.body && req.body.recetas;
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return res.status(400).json({ ok: false, error: 'Inválido' });
+  const limpias = {};
+  Object.keys(r).forEach(plato => {
+    const fila = {};
+    Object.keys(r[plato] || {}).forEach(id => { const n = parseFloat(r[plato][id]); if (n > 0) fila[id] = n; });
+    if (Object.keys(fila).length) limpias[plato] = fila;
+  });
+  DB.recetas = limpias;
+  guardarDB('recetas');
+  res.json({ ok: true });
+});
+
+// Número de mesas (para los QR de las mesas y el POS)
+app.post('/api/admin/mesas', (req, res) => {
+  const n = parseInt(req.body && req.body.numeroMesas);
+  if (!(n >= 1 && n <= 200)) return res.status(400).json({ ok: false, error: 'El número de mesas debe estar entre 1 y 200' });
+  DB.info.numeroMesas = n;
+  guardarDB('info');
+  res.json({ ok: true, numeroMesas: n });
 });
 
 app.post('/api/cupones/validar', (req, res) => {
@@ -818,6 +847,7 @@ app.put('/api/usuarios/:id', (req, res) => {
   const nombre = String(req.body.nombre || '').trim();
   if (clave) {
     if (clave.length < 4) return res.status(400).json({ ok: false, error: 'La clave debe tener mínimo 4 caracteres' });
+    if (u.rol === 'ADMIN' && !/^\d{4}$/.test(clave)) return res.status(400).json({ ok: false, error: 'La clave del administrador es el PIN del panel: deben ser 4 números' });
     u.clave = clave;
     if (u.rol === 'ADMIN') DB.info.pinAdmin = clave;
   }
