@@ -1567,6 +1567,17 @@
       aplicarFiltroPeriodo();
     }
 
+    // Pagos divididos: "Dividido: Efectivo $20.000 + Nequi / Bre-B $15.000" o la lista p.pagos
+    function desglosePagos(p) {
+      if (Array.isArray(p.pagos) && p.pagos.length > 1) return p.pagos;
+      const t = String(p.metodoPago || '');
+      if (t.startsWith('Dividido: ')) {
+        const partes = t.slice(10).split(' + ').map(x => { const m = x.match(/^(.*) \$([\d.,]+)$/); return m ? { metodo: m[1].trim(), monto: Number(m[2].replace(/[.,]/g, '')) || 0 } : null; });
+        if (partes.every(Boolean)) return partes;
+      }
+      return [{ metodo: p.metodoPago || 'Efectivo', monto: Number(p.total) || 0 }];
+    }
+
     function filtrarPeriodo(p) {
       periodoSeleccionado = p;
       ['hoy', '7dias', 'mes', 'todo'].forEach(x => {
@@ -1730,11 +1741,13 @@
       });
 
       let cantNequi = 0, cantEfectivo = 0, cantRappi = 0;
-      pedidosFiltrados.forEach(p => {
-        if ((p.metodoPago || '').includes('Nequi') || (p.metodoPago || '').includes('Bre-B') || (p.metodoPago || '').includes('Transferencia')) cantNequi++;
-        else if ((p.metodoPago || '') === 'Rappi') cantRappi++;
+      // En una cuenta dividida cuenta cada forma de pago usada
+      pedidosFiltrados.forEach(p => desglosePagos(p).forEach(({ metodo }) => {
+        metodo = metodo || '';
+        if (metodo.includes('Nequi') || metodo.includes('Bre-B') || metodo.includes('Transferencia')) cantNequi++;
+        else if (metodo === 'Rappi') cantRappi++;
         else cantEfectivo++;
-      });
+      }));
 
       if (chartPag) chartPag.destroy();
       chartPag = new Chart(document.getElementById('chart-pagos').getContext('2d'), {

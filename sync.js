@@ -10,6 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const Pagos = require('./pagos');
 
 const INTERVALO_MS = 20 * 1000;        // revisar cada 20 segundos
 const ESPERA_TRAS_CAMBIO_MS = 1500;    // enviar poco después de un cambio
@@ -22,7 +23,7 @@ const CLAVES_CONFIG = [
   'historialTurnos'
 ];
 
-const COLUMNAS_OPCIONALES = ['nota_general', 'editado'];
+const COLUMNAS_OPCIONALES = ['nota_general', 'editado', 'pagos'];
 
 function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActualizado, urlPorDefecto = '', log = console.log }) {
   const ARCHIVO_COLA = path.join(dataDir, 'sync-pendiente.json');
@@ -133,7 +134,8 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
       turno_id: p.turnoId || null,
       origen: p.origen || 'Web/POS',
       nota_general: p.notaGeneral || '',
-      editado: p.editado || null
+      editado: p.editado || null,
+      pagos: Array.isArray(p.pagos) ? p.pagos : null
     };
     (cola.columnasNoDisponibles || []).forEach(c => delete fila[c]);
     return fila;
@@ -159,7 +161,9 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
       turnoId: f.turno_id || null,
       origen: f.origen,
       ...(f.nota_general ? { notaGeneral: f.nota_general } : {}),
-      ...(f.editado ? { editado: f.editado } : {})
+      ...(f.editado ? { editado: f.editado } : {}),
+      // Pago dividido: de la columna "pagos" o, si no existe, del texto del método de pago
+      ...(Array.isArray(f.pagos) && f.pagos.length ? { pagos: f.pagos } : (Pagos.leerTexto(f.metodo_pago) ? { pagos: Pagos.leerTexto(f.metodo_pago) } : {}))
     };
   }
 
@@ -252,7 +256,7 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
         onPedidoNuevo && onPedidoNuevo(remoto);
       } else if (!cola.pedidos.includes(remoto.id)) {
         // Sin cambios locales pendientes: se toma lo de la nube
-        const campos = ['estado', 'motivoCancelacion', 'items', 'metodoPago', 'subtotal', 'descuento', 'total', 'notaGeneral', 'editado'];
+        const campos = ['estado', 'motivoCancelacion', 'items', 'metodoPago', 'subtotal', 'descuento', 'total', 'notaGeneral', 'editado', 'pagos'];
         const distinto = campos.some(c => remoto[c] !== undefined && JSON.stringify(local[c]) !== JSON.stringify(remoto[c]));
         if (distinto) {
           campos.forEach(c => { if (remoto[c] !== undefined) local[c] = remoto[c]; });

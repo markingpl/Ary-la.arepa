@@ -65,6 +65,23 @@
       cargarPedidosDomicilio();
     };
 
+    // Pagos divididos: "Dividido: Efectivo $20.000 + Nequi / Bre-B $15.000" o la lista p.pagos
+    function desglosePagos(p) {
+      if (Array.isArray(p.pagos) && p.pagos.length > 1) return p.pagos;
+      const t = String(p.metodoPago || '');
+      if (t.startsWith('Dividido: ')) {
+        const partes = t.slice(10).split(' + ').map(x => { const m = x.match(/^(.*) \$([\d.,]+)$/); return m ? { metodo: m[1].trim(), monto: Number(m[2].replace(/[.,]/g, '')) || 0 } : null; });
+        if (partes.every(Boolean)) return partes;
+      }
+      return [{ metodo: p.metodoPago || 'Efectivo', monto: Number(p.total) || 0 }];
+    }
+    const efectivoDe = p => desglosePagos(p).filter(x => /efectivo/i.test(x.metodo)).reduce((a, x) => a + (Number(x.monto) || 0), 0);
+    // Cambio que debe llevar el domiciliario
+    const cambioDe = p => {
+      if (p.pagaCon) return Math.max(0, p.pagaCon - (Number(p.total) || 0));
+      return desglosePagos(p).reduce((a, x) => a + (x.pagaCon ? Math.max(0, x.pagaCon - x.monto) : 0), 0);
+    };
+
     async function cargarPedidosDomicilio() {
       try {
         const res = await fetch('/api/pedidos');
@@ -101,8 +118,7 @@
 
       // Calcular Efectivo recaudado para liquidación
       const efectivoRecaudado = entregados
-        .filter(p => p.metodoPago === 'Efectivo')
-        .reduce((acc, p) => acc + (p.total || 0), 0);
+        .reduce((acc, p) => acc + efectivoDe(p), 0);
 
       document.getElementById('txt-liquidacion-efectivo').innerText = `$${efectivoRecaudado.toLocaleString()}`;
       document.getElementById('txt-total-entregas-count').innerText = `${entregados.length} pedidos`;
@@ -116,7 +132,10 @@
 
       box.innerHTML = listaAMostrar.map(p => {
         const cliente = p.cliente || {};
-        const esEfectivo = p.metodoPago === 'Efectivo';
+        const cobrarEfectivo = efectivoDe(p);
+        const esEfectivo = cobrarEfectivo > 0;
+        const dividido = desglosePagos(p).length > 1;
+        const cambio = cambioDe(p);
         
         // Consulta para Maps y Waze
         const queryDireccion = encodeURIComponent(`${cliente.direccion || ''}, ${cliente.barrio || ''}, Popayán, Cauca`);
@@ -158,12 +177,13 @@
             <!-- Valor a Cobrar -->
             <div class="p-2.5 rounded-2xl ${esEfectivo ? 'bg-amber-500/10 border border-amber-500/30' : 'bg-blue-500/10 border border-blue-500/30'} flex justify-between items-center text-xs">
               <span class="text-stone-300 font-bold">
-                ${esEfectivo ? '💵 COBRAR EN EFECTIVO:' : '📲 YA PAGADO (TRANSFERENCIA):'}
+                ${esEfectivo ? (dividido ? '💵 COBRAR EN EFECTIVO (resto ya pagado):' : '💵 COBRAR EN EFECTIVO:') : '📲 YA PAGADO (TRANSFERENCIA):'}
               </span>
               <span class="text-base font-black ${esEfectivo ? 'text-yellow-400' : 'text-blue-400'}">
-                $${(p.total || 0).toLocaleString()}
+                $${(esEfectivo ? cobrarEfectivo : (p.total || 0)).toLocaleString()}
               </span>
             </div>
+            ${esEfectivo && cambio > 0 ? `<div class="text-[11px] font-bold text-amber-300 px-1">💰 Llevar cambio: $${cambio.toLocaleString()}</div>` : ''}
 
             <!-- Botones de Acción para el Repartidor -->
             <div class="grid grid-cols-3 gap-2 pt-1 text-xs font-bold">
@@ -179,7 +199,7 @@
             </div>
 
             ${p.estado !== 'ENTREGADO' ? `
-              <button onclick="marcarPedidoEntregado('${p.id}', '${p.numero}', ${p.total || 0}, '${p.metodoPago}')" class="w-full bg-green-500 hover:bg-green-400 text-black py-3 rounded-2xl font-black text-xs uppercase flex items-center justify-center gap-2 shadow-lg shadow-green-500/20 transition">
+              <button onclick="marcarPedidoEntregado('${p.id}', '${p.numero}', ${cobrarEfectivo}, '${esEfectivo ? 'Efectivo' : 'Digital'}')" class="w-full bg-green-500 hover:bg-green-400 text-black py-3 rounded-2xl font-black text-xs uppercase flex items-center justify-center gap-2 shadow-lg shadow-green-500/20 transition">
                 <i class="fa-solid fa-circle-check text-sm"></i> Marcar como Entregado
               </button>
             ` : `

@@ -8,6 +8,7 @@ const path = require('path');
 const fs = require('fs');
 
 const crearSync = require('./sync');
+const Pagos = require('./pagos');
 
 const app = express();
 const server = http.createServer(app);
@@ -457,6 +458,23 @@ app.post('/api/pedidos', (req, res) => {
       if (esLocalOMesa && !abiertoMesa) return res.status(400).json({ ok: false, error: '⛔ La cocina ya cerró la atención en mesa y recoger por hoy (hasta 9:45 PM).', fueraDeHorario: true });
     }
 
+    // Pago dividido: validar que las partes sumen el total
+    const div = Pagos.normalizar(pedidoData.pagos, pedidoData.total);
+    if (div.error) return res.status(400).json({ ok: false, error: div.error });
+    if (div.pagos) {
+      pedidoData.pagos = div.pagos;
+      pedidoData.metodoPago = Pagos.textoMetodo(div.pagos);
+    } else {
+      delete pedidoData.pagos;
+    }
+    // Efectivo: con cuánto paga y cuánto se devuelve
+    if (pedidoData.metodoPago === 'Efectivo' && Number(pedidoData.pagaCon) > 0) {
+      pedidoData.pagaCon = Math.round(Number(pedidoData.pagaCon));
+      pedidoData.cambio = Math.max(0, pedidoData.pagaCon - (Number(pedidoData.total) || 0));
+    } else {
+      delete pedidoData.pagaCon; delete pedidoData.cambio;
+    }
+
     const nuevoPedido = registrarPedidoEnSistema(pedidoData);
     res.json({ ok: true, id: nuevoPedido.id, numero: nuevoPedido.numero, total: nuevoPedido.total, pedido: nuevoPedido });
   } catch (err) {
@@ -488,7 +506,11 @@ app.put('/api/pedidos/:id', (req, res) => {
     if (!cancelado) descontarInventarioPorPedido(pedido.items, pedido.modalidad);
   }
   const eraPauta = String(pedido.metodoPago || '').includes('Pauta');
-  if (typeof metodoPago === 'string' && metodoPago.trim()) pedido.metodoPago = metodoPago.trim();
+  if (typeof metodoPago === 'string' && metodoPago.trim() && metodoPago.trim() !== pedido.metodoPago) {
+    // Se eligió una sola forma de pago: deja de estar dividido
+    pedido.metodoPago = metodoPago.trim();
+    delete pedido.pagos; delete pedido.pagaCon; delete pedido.cambio;
+  }
   if (typeof notaGeneral === 'string') pedido.notaGeneral = notaGeneral.trim();
 
   // Recalcular totales
@@ -502,6 +524,23 @@ app.put('/api/pedidos/:id', (req, res) => {
     pedido.descuento = Math.min(Number(pedido.descuento) || 0, pedido.subtotal + envio);
     pedido.total = Math.max(0, pedido.subtotal + envio - pedido.descuento);
   }
+  // Si cambió el total de un pedido con la cuenta dividida, la diferencia se ajusta en la última parte
+  if (Pagos.esDividido(pedido)) {
+    const partes = Pagos.desglose(pedido).map(x => ({ ...x }));
+    const diferencia = pedido.total - partes.reduce((a, x) => a + (Number(x.monto) || 0), 0);
+    const ultima = partes[partes.length - 1];
+    if (diferencia && ultima.monto + diferencia > 0) {
+      ultima.monto += diferencia;
+      if (ultima.pagaCon) ultima.cambio = Math.max(0, ultima.pagaCon - ultima.monto);
+      pedido.pagos = partes;
+      pedido.metodoPago = Pagos.textoMetodo(partes);
+    } else if (diferencia) {
+      pedido.metodoPago = 'Efectivo'; // ya no alcanza para dividir: queda en una sola forma
+      delete pedido.pagos;
+    }
+  }
+  if (pedido.pagaCon) pedido.cambio = Math.max(0, pedido.pagaCon - pedido.total);
+
   pedido.editado = { fecha: new Date().toISOString(), por: (req.body && req.body.editadoPor) || 'Admin' };
   guardarPedido(pedido);
 
@@ -826,9 +865,12 @@ function calcularResumenTurno(turno) {
 
   const r = { efectivo: 0, digital: 0, rappi: 0, pauta: 0 };
   pedidosTurno.forEach(p => {
-    const tipo = clasificarPago(p.metodoPago);
-    if (tipo === 'pauta') r.pauta += 1;
-    else r[tipo] += Number(p.total) || 0;
+    if (clasificarPago(p.metodoPago) === 'pauta') { r.pauta += 1; return; }
+    // Pagos divididos: cada parte suma en su forma de pago
+    Pagos.desglose(p).forEach(parte => {
+      const tipo = clasificarPago(parte.metodo);
+      if (tipo !== 'pauta') r[tipo] += Number(parte.monto) || 0;
+    });
   });
 
   const baseInicial = Number(turno.baseInicial) || 0;

@@ -132,6 +132,49 @@
   </div>
 
   <!-- ========================================== -->
+  <!-- MODAL: DIVIDIR CUENTA                      -->
+  <!-- ========================================== -->
+  <div id="modal-dividir-pos" class="fixed inset-0 z-50 bg-black/90 hidden flex items-center justify-center p-4">
+    <div class="bg-stone-900 border-2 border-yellow-500 rounded-3xl p-5 max-w-lg w-full max-h-[90vh] flex flex-col gap-3 shadow-2xl text-xs">
+      <div class="flex justify-between items-center border-b border-stone-800 pb-2">
+        <h3 class="text-base font-black text-yellow-400 uppercase flex items-center gap-2">
+          <i class="fa-solid fa-people-group"></i> Dividir Cuenta
+        </h3>
+        <button onclick="cerrarDividirPOS()" class="text-stone-400 hover:text-white font-bold text-lg">✕</button>
+      </div>
+
+      <div class="flex justify-between items-center bg-neutral-950 border border-stone-800 rounded-2xl p-3">
+        <span class="text-stone-400 font-bold uppercase">Total a dividir</span>
+        <span id="div-total" class="text-xl font-black text-yellow-400">$0</span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-stone-400 font-bold mr-1">Partes iguales:</span>
+        <button onclick="dividirEnPartesIgualesPOS(2)" class="px-3 py-1.5 bg-neutral-800 border border-stone-700 rounded-lg font-black text-white hover:bg-neutral-700">2</button>
+        <button onclick="dividirEnPartesIgualesPOS(3)" class="px-3 py-1.5 bg-neutral-800 border border-stone-700 rounded-lg font-black text-white hover:bg-neutral-700">3</button>
+        <button onclick="dividirEnPartesIgualesPOS(4)" class="px-3 py-1.5 bg-neutral-800 border border-stone-700 rounded-lg font-black text-white hover:bg-neutral-700">4</button>
+        <button onclick="dividirEnPartesIgualesPOS(5)" class="px-3 py-1.5 bg-neutral-800 border border-stone-700 rounded-lg font-black text-white hover:bg-neutral-700">5</button>
+        <button onclick="dividirEnPartesIgualesPOS(6)" class="px-3 py-1.5 bg-neutral-800 border border-stone-700 rounded-lg font-black text-white hover:bg-neutral-700">6</button>
+      </div>
+
+      <div id="div-partes" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1"></div>
+
+      <button onclick="agregarParteDividirPOS()" class="w-full py-2 border border-dashed border-stone-600 rounded-xl text-stone-300 hover:text-white hover:border-stone-400 font-bold">
+        <i class="fa-solid fa-plus"></i> Agregar otra parte
+      </button>
+
+      <div id="div-estado" class="text-center font-black text-sm py-1"></div>
+
+      <div class="flex gap-2">
+        <button onclick="cerrarDividirPOS()" class="px-4 bg-neutral-800 hover:bg-neutral-700 text-stone-300 rounded-xl font-bold">Cancelar</button>
+        <button onclick="confirmarDividirPOS()" id="btn-confirmar-dividir" class="flex-1 bg-green-500 hover:bg-green-400 text-black py-3 rounded-xl font-black text-xs uppercase transition shadow disabled:opacity-40 disabled:cursor-not-allowed">
+          Confirmar División
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
   <!-- MODAL: HISTORIAL DE PEDIDOS                -->
   <!-- ========================================== -->
   <div id="modal-historial-pos" class="fixed inset-0 z-50 bg-black/90 hidden flex items-center justify-center p-4">
@@ -315,10 +358,30 @@
         </div>
 
         <!-- Método de Pago -->
-        <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+        <div class="grid grid-cols-4 gap-1.5 text-[11px] font-bold">
           <button onclick="setMetodoPagoPOS('Efectivo')" id="btn-pago-Efectivo" class="py-2 rounded-xl bg-yellow-400 text-black text-center">Efectivo</button>
           <button onclick="setMetodoPagoPOS('Nequi / Bre-B')" id="btn-pago-Nequi" class="py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center">Nequi/QR</button>
           <button onclick="setMetodoPagoPOS('Pauta')" id="btn-pago-Pauta" class="py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center">Pauta ($0)</button>
+          <button onclick="abrirDividirPOS()" id="btn-pago-Dividido" class="py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center">Dividir</button>
+        </div>
+
+        <!-- Efectivo: con cuánto paga y cuánto se devuelve -->
+        <div id="box-efectivo-pos" class="bg-neutral-950 border border-stone-800 rounded-xl p-2 space-y-1.5 text-[11px]">
+          <div class="flex items-center gap-2">
+            <label for="pos-paga-con" class="text-stone-400 font-bold whitespace-nowrap">Paga con:</label>
+            <input id="pos-paga-con" type="text" inputmode="numeric" autocomplete="off" oninput="formatearCampoPesos(this); actualizarCambioPOS()" placeholder="$0" class="flex-1 min-w-0 bg-neutral-900 border border-stone-700 px-2 py-1.5 rounded-lg text-white font-bold text-right">
+          </div>
+          <div id="pos-billetes" class="grid grid-cols-4 gap-1"></div>
+          <div id="pos-cambio" class="flex justify-between font-black text-xs"></div>
+        </div>
+
+        <!-- Cuenta dividida: resumen -->
+        <div id="box-dividido-pos" class="hidden bg-neutral-950 border border-yellow-700/60 rounded-xl p-2 text-[11px] space-y-1">
+          <div class="flex justify-between items-center">
+            <span class="font-black text-yellow-400">Cuenta dividida</span>
+            <button onclick="abrirDividirPOS()" class="text-yellow-400 hover:text-yellow-300 font-bold underline">Editar</button>
+          </div>
+          <div id="pos-dividido-resumen" class="space-y-0.5"></div>
         </div>
 
         <!-- Botón Despachar e Imprimir -->
@@ -379,6 +442,7 @@
       <div class="text-[10px] pt-0.5">
         MÉTODO DE PAGO: <span id="ticket-metodo" class="font-bold uppercase">EFECTIVO</span>
       </div>
+      <div id="ticket-pagos-detalle" class="text-[10px] space-y-0.5"></div>
     </div>
 
     <!-- NOTA GENERAL -->
@@ -407,6 +471,8 @@
     let categoriaActual = 'arepas';
     let modalidadActual = 'Mesa';
     let metodoPagoActual = 'Efectivo';
+    let pagosDivididos = [];   // [{ metodo, monto, pagaCon }] cuando la cuenta está dividida
+    let partesEnEdicion = [];  // copia mientras el modal de dividir está abierto
     let carritoPOS = [];
     let itemEnPersonalizacion = null;
 
@@ -800,22 +866,199 @@
 
     function setMetodoPagoPOS(metodo) {
       metodoPagoActual = metodo;
-      ['Efectivo', 'Nequi', 'Pauta'].forEach(m => {
+      if (metodo !== 'Dividido') pagosDivididos = [];
+      ['Efectivo', 'Nequi', 'Pauta', 'Dividido'].forEach(m => {
         const id = `btn-pago-${m}`;
         const match = (m === 'Nequi' && metodo.includes('Nequi')) || (m === metodo);
         document.getElementById(id).className = match
           ? 'py-2 rounded-xl bg-yellow-400 text-black text-center'
           : 'py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center';
       });
+      document.getElementById('box-efectivo-pos').classList.toggle('hidden', metodo !== 'Efectivo');
+      document.getElementById('box-dividido-pos').classList.toggle('hidden', metodo !== 'Dividido');
       calcularTotalesPOS();
+    }
+
+    function totalActualPOS() {
+      const subtotal = carritoPOS.reduce((a, b) => a + b.precio, 0);
+      return metodoPagoActual === 'Pauta' ? 0 : subtotal;
     }
 
     function calcularTotalesPOS() {
       const subtotal = carritoPOS.reduce((a, b) => a + b.precio, 0);
-      const total = metodoPagoActual === 'Pauta' ? 0 : subtotal;
+      const total = totalActualPOS();
 
       document.getElementById('pos-subtotal').innerText = `$${subtotal.toLocaleString()}`;
       document.getElementById('pos-total').innerText = `$${total.toLocaleString()}`;
+      actualizarCambioPOS();
+      pintarResumenDivididoPOS();
+    }
+
+    // ==========================================
+    // EFECTIVO: PAGA CON Y CAMBIO
+    // ==========================================
+    const fmtPesos = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CO');
+    const leerPesos = v => Number(String(v || '').replace(/\D/g, '')) || 0;
+
+    function formatearCampoPesos(input) {
+      const n = leerPesos(input.value);
+      input.value = n ? n.toLocaleString('es-CO') : '';
+    }
+
+    // Billetes sugeridos según el total (ej. total $34.000 -> $40.000, $50.000, $100.000)
+    function billetesSugeridos(total) {
+      const opciones = new Set();
+      [10000, 20000, 50000, 100000].forEach(b => {
+        const v = Math.ceil(total / b) * b;
+        if (v > total) opciones.add(v);
+      });
+      return [...opciones].sort((a, b) => a - b).slice(0, 3);
+    }
+
+    function textoCambio(monto, pagaCon) {
+      if (!pagaCon) return '';
+      if (pagaCon < monto) return `<span class="text-red-400">Faltan:</span><span class="text-red-400">${fmtPesos(monto - pagaCon)}</span>`;
+      return `<span class="text-green-400">Cambio a devolver:</span><span class="text-green-400 text-sm">${fmtPesos(pagaCon - monto)}</span>`;
+    }
+
+    function actualizarCambioPOS() {
+      const input = document.getElementById('pos-paga-con');
+      if (!input) return;
+      const total = totalActualPOS();
+      const pagaCon = leerPesos(input.value);
+      const billetes = document.getElementById('pos-billetes');
+      billetes.innerHTML = total > 0
+        ? [`<button onclick="ponerPagaConPOS(${total})" class="py-1 rounded-lg bg-neutral-800 border border-stone-700 text-stone-200 font-bold hover:bg-neutral-700">Exacto</button>`]
+            .concat(billetesSugeridos(total).map(v => `<button onclick="ponerPagaConPOS(${v})" class="py-1 rounded-lg bg-neutral-800 border border-stone-700 text-stone-200 font-bold hover:bg-neutral-700">${fmtPesos(v)}</button>`)).join('')
+        : '';
+      document.getElementById('pos-cambio').innerHTML = textoCambio(total, pagaCon);
+    }
+
+    function ponerPagaConPOS(valor) {
+      document.getElementById('pos-paga-con').value = Number(valor).toLocaleString('es-CO');
+      actualizarCambioPOS();
+    }
+
+    // ==========================================
+    // DIVIDIR CUENTA
+    // ==========================================
+    const METODOS_DIVIDIR = ['Efectivo', 'Nequi / Bre-B'];
+
+    function abrirDividirPOS() {
+      const total = totalActualPOS();
+      if (carritoPOS.length === 0) return alert('Primero agrega productos a la orden.');
+      if (metodoPagoActual === 'Pauta' || total <= 0) return alert('Una cuenta en pauta ($0) no se puede dividir.');
+      partesEnEdicion = pagosDivididos.length ? pagosDivididos.map(x => ({ ...x })) : [];
+      if (!partesEnEdicion.length) { dividirEnPartesIgualesPOS(2); }
+      document.getElementById('modal-dividir-pos').classList.remove('hidden');
+      pintarPartesDividirPOS();
+    }
+
+    function cerrarDividirPOS() {
+      document.getElementById('modal-dividir-pos').classList.add('hidden');
+    }
+
+    function dividirEnPartesIgualesPOS(n) {
+      const total = totalActualPOS();
+      const base = Math.floor(total / n / 100) * 100; // redondeado a $100
+      partesEnEdicion = Array.from({ length: n }, (_, i) => ({
+        metodo: (partesEnEdicion[i] && partesEnEdicion[i].metodo) || 'Efectivo',
+        monto: i === n - 1 ? total - base * (n - 1) : base,
+        pagaCon: 0
+      }));
+      pintarPartesDividirPOS();
+    }
+
+    function agregarParteDividirPOS() {
+      partesEnEdicion.push({ metodo: 'Efectivo', monto: Math.max(0, faltanteDividirPOS()), pagaCon: 0 });
+      pintarPartesDividirPOS();
+    }
+
+    function quitarParteDividirPOS(i) {
+      partesEnEdicion.splice(i, 1);
+      pintarPartesDividirPOS();
+    }
+
+    function faltanteDividirPOS() {
+      return totalActualPOS() - partesEnEdicion.reduce((a, x) => a + (Number(x.monto) || 0), 0);
+    }
+
+    function cambiarParteDividirPOS(i, campo, valor) {
+      const parte = partesEnEdicion[i];
+      if (!parte) return;
+      if (campo === 'metodo') { parte.metodo = valor; if (valor !== 'Efectivo') parte.pagaCon = 0; pintarPartesDividirPOS(); return; }
+      parte[campo] = leerPesos(valor);
+      actualizarEstadoDividirPOS();
+    }
+
+    function completarParteDividirPOS(i) {
+      const parte = partesEnEdicion[i];
+      parte.monto = Math.max(0, (Number(parte.monto) || 0) + faltanteDividirPOS());
+      pintarPartesDividirPOS();
+    }
+
+    function pintarPartesDividirPOS() {
+      document.getElementById('div-total').innerText = fmtPesos(totalActualPOS());
+      document.getElementById('div-partes').innerHTML = partesEnEdicion.map((x, i) => `
+        <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="font-black text-stone-300 whitespace-nowrap">Parte ${i + 1}</span>
+            <select onchange="cambiarParteDividirPOS(${i}, 'metodo', this.value)" class="bg-neutral-800 border border-stone-700 px-2 py-1.5 rounded-lg text-white font-bold">
+              ${METODOS_DIVIDIR.map(m => `<option value="${m}" ${m === x.metodo ? 'selected' : ''}>${m === 'Nequi / Bre-B' ? 'Nequi / QR' : m}</option>`).join('')}
+            </select>
+            <input type="text" inputmode="numeric" value="${x.monto ? Number(x.monto).toLocaleString('es-CO') : ''}" placeholder="$0"
+              oninput="formatearCampoPesos(this); cambiarParteDividirPOS(${i}, 'monto', this.value)"
+              class="flex-1 min-w-0 bg-neutral-800 border border-stone-700 px-2 py-1.5 rounded-lg text-white font-black text-right">
+            <button onclick="completarParteDividirPOS(${i})" class="px-2 py-1.5 bg-neutral-800 border border-stone-700 rounded-lg text-yellow-400 font-bold" title="Poner aquí lo que falta">Resto</button>
+            ${partesEnEdicion.length > 2 ? `<button onclick="quitarParteDividirPOS(${i})" class="text-red-400 hover:text-red-300 font-bold px-1" title="Quitar parte">✕</button>` : ''}
+          </div>
+          ${x.metodo === 'Efectivo' ? `
+            <div class="flex items-center gap-2">
+              <span class="text-stone-400 font-bold whitespace-nowrap">Paga con:</span>
+              <input type="text" inputmode="numeric" value="${x.pagaCon ? Number(x.pagaCon).toLocaleString('es-CO') : ''}" placeholder="(opcional)"
+                oninput="formatearCampoPesos(this); cambiarParteDividirPOS(${i}, 'pagaCon', this.value)"
+                class="w-28 bg-neutral-800 border border-stone-700 px-2 py-1 rounded-lg text-white font-bold text-right">
+              <div id="div-cambio-${i}" class="flex-1 flex justify-between font-black"></div>
+            </div>` : ''}
+        </div>`).join('');
+      actualizarEstadoDividirPOS();
+    }
+
+    function actualizarEstadoDividirPOS() {
+      partesEnEdicion.forEach((x, i) => {
+        const el = document.getElementById(`div-cambio-${i}`);
+        if (el) el.innerHTML = textoCambio(Number(x.monto) || 0, Number(x.pagaCon) || 0);
+      });
+      const falta = faltanteDividirPOS();
+      const estado = document.getElementById('div-estado');
+      const malCambio = partesEnEdicion.some(x => x.metodo === 'Efectivo' && x.pagaCon && x.pagaCon < x.monto);
+      const vacia = partesEnEdicion.some(x => !(Number(x.monto) > 0));
+      if (falta > 0) estado.innerHTML = `<span class="text-red-400">Falta asignar ${fmtPesos(falta)}</span>`;
+      else if (falta < 0) estado.innerHTML = `<span class="text-red-400">Sobran ${fmtPesos(-falta)}</span>`;
+      else if (vacia) estado.innerHTML = '<span class="text-red-400">Hay partes sin valor</span>';
+      else if (malCambio) estado.innerHTML = '<span class="text-red-400">Una parte paga con menos de lo que le toca</span>';
+      else estado.innerHTML = '<span class="text-green-400">✓ Las partes suman el total</span>';
+      document.getElementById('btn-confirmar-dividir').disabled = falta !== 0 || vacia || malCambio || partesEnEdicion.length < 2;
+    }
+
+    function confirmarDividirPOS() {
+      if (document.getElementById('btn-confirmar-dividir').disabled) return;
+      pagosDivididos = partesEnEdicion.map(x => ({ metodo: x.metodo, monto: Number(x.monto) || 0, pagaCon: x.metodo === 'Efectivo' ? (Number(x.pagaCon) || 0) : 0 }));
+      cerrarDividirPOS();
+      setMetodoPagoPOS('Dividido'); // no borra pagosDivididos y pinta el resumen
+    }
+
+    function pintarResumenDivididoPOS() {
+      const box = document.getElementById('pos-dividido-resumen');
+      if (!box || metodoPagoActual !== 'Dividido') return;
+      const suma = pagosDivididos.reduce((a, x) => a + x.monto, 0);
+      const total = totalActualPOS();
+      box.innerHTML = pagosDivididos.map((x, i) => `
+        <div class="flex justify-between text-stone-300">
+          <span>${i + 1}. ${x.metodo === 'Nequi / Bre-B' ? 'Nequi / QR' : x.metodo}${x.pagaCon ? ` <span class="text-stone-500">(paga ${fmtPesos(x.pagaCon)} · cambio ${fmtPesos(x.pagaCon - x.monto)})</span>` : ''}</span>
+          <span class="font-black text-white">${fmtPesos(x.monto)}</span>
+        </div>`).join('') +
+        (suma !== total ? `<div class="text-red-400 font-bold pt-1">⚠️ El total cambió (${fmtPesos(total)}). Toca "Editar" para ajustar.</div>` : '');
     }
 
     // Imprime solo la zona indicada (tirilla de venta o de cierre)
@@ -852,6 +1095,20 @@
       const total = metodoPagoActual === 'Pauta' ? 0 : subtotal;
       const notaGeneral = document.getElementById('pos-nota-general').value.trim();
 
+      // Validar el pago
+      let pagaCon = 0;
+      if (metodoPagoActual === 'Efectivo') {
+        pagaCon = leerPesos(document.getElementById('pos-paga-con').value);
+        if (pagaCon && pagaCon < total) return alert(`El cliente paga con ${fmtPesos(pagaCon)} y el total es ${fmtPesos(total)}. Faltan ${fmtPesos(total - pagaCon)}.`);
+      }
+      if (metodoPagoActual === 'Dividido') {
+        const suma = pagosDivididos.reduce((a, x) => a + x.monto, 0);
+        if (pagosDivididos.length < 2 || suma !== total) {
+          alert('El total de la orden cambió: ajusta la división de la cuenta.');
+          return abrirDividirPOS();
+        }
+      }
+
       const payload = {
         notaGeneral,
         cliente: { nombre, celular, direccion: ubicacion, barrio: modalidadActual },
@@ -863,7 +1120,9 @@
         descuento: metodoPagoActual === 'Pauta' ? subtotal : 0,
         total,
         cajero: usuarioActivo ? usuarioActivo.nombre : 'Caja Principal',
-        origen: 'POS'
+        origen: 'POS',
+        ...(metodoPagoActual === 'Dividido' ? { pagos: pagosDivididos } : {}),
+        ...(pagaCon ? { pagaCon } : {})
       };
 
       try {
@@ -876,7 +1135,8 @@
 
         if (data.ok) {
           // Imprimir Tirilla Térmica con Logo de Mascota después del Nombre
-          imprimirTirillaTermica({ ...payload, numero: data.numero, id: data.id, fecha: new Date().toLocaleDateString('es-CO'), hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+          const guardado = data.pedido || {};
+          imprimirTirillaTermica({ ...payload, metodoPago: guardado.metodoPago || payload.metodoPago, pagos: guardado.pagos, pagaCon: guardado.pagaCon, cambio: guardado.cambio, numero: data.numero, id: data.id, fecha: new Date().toLocaleDateString('es-CO'), hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
 
           // Limpiar orden
           vaciarCarritoPOS();
@@ -884,6 +1144,8 @@
           document.getElementById('pos-cliente-tel').value = '';
           document.getElementById('input-direccion-pos').value = '';
           document.getElementById('pos-nota-general').value = '';
+          document.getElementById('pos-paga-con').value = '';
+          setMetodoPagoPOS('Efectivo');
         } else {
           alert(data.error || 'No se pudo crear la orden.');
         }
@@ -1023,7 +1285,19 @@
       document.getElementById('ticket-tel').innerText = p.cliente.celular || 'N/A';
       document.getElementById('ticket-dir').innerText = p.cliente.direccion;
       document.getElementById('ticket-cajero').innerText = p.cajero;
-      document.getElementById('ticket-metodo').innerText = p.metodoPago.toUpperCase();
+      const partes = Array.isArray(p.pagos) && p.pagos.length > 1 ? p.pagos : null;
+      document.getElementById('ticket-metodo').innerText = partes ? 'DIVIDIDO' : String(p.metodoPago || '').toUpperCase();
+      const lineaPago = (izq, der) => `<div class="flex justify-between"><span>${izq}</span><span>${der}</span></div>`;
+      let detalle = '';
+      if (partes) {
+        detalle = partes.map((x, i) =>
+          lineaPago(`${i + 1}. ${escHTML(x.metodo)}`, fmtPesos(x.monto)) +
+          (x.pagaCon ? lineaPago('&nbsp;&nbsp;Paga con / Cambio', `${fmtPesos(x.pagaCon)} / ${fmtPesos(x.cambio != null ? x.cambio : x.pagaCon - x.monto)}`) : '')
+        ).join('');
+      } else if (p.pagaCon) {
+        detalle = lineaPago('Paga con:', fmtPesos(p.pagaCon)) + lineaPago('<b>Cambio:</b>', `<b>${fmtPesos(p.cambio != null ? p.cambio : p.pagaCon - p.total)}</b>`);
+      }
+      document.getElementById('ticket-pagos-detalle').innerHTML = detalle;
 
       document.getElementById('ticket-subtotal').innerText = `$${p.subtotal.toLocaleString()}`;
       document.getElementById('ticket-total').innerText = `$${p.total.toLocaleString()}`;
