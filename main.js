@@ -3,8 +3,12 @@ const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
 const path = require('path');
 const http = require('http');
 
-const PUERTO = process.env.PORT || 3000;
-const BASE = `http://localhost:${PUERTO}`;
+const fs = require('fs');
+
+// Se usa 127.0.0.1 (no "localhost"): en algunos Windows "localhost" apunta a IPv6
+// y el servidor escucha en IPv4, y entonces el programa creía que no había arrancado.
+let PUERTO = null;
+let BASE = '';
 
 // Evitar abrir el programa dos veces (el segundo intento enfoca la ventana abierta)
 const singleInstanceLock = app.requestSingleInstanceLock();
@@ -18,13 +22,32 @@ if (!singleInstanceLock) {
     process.env.ARY_DATA_DIR = app.getPath('userData');
   }
 
+  // Registro de arranque para diagnosticar problemas: <carpeta de datos>\arranque.log
+  const archivoLog = path.join(process.env.ARY_DATA_DIR || app.getPath('userData'), 'arranque.log');
+  function registrar(...partes) {
+    const linea = `[${new Date().toLocaleString('es-CO')}] ${partes.join(' ')}\n`;
+    try { fs.mkdirSync(path.dirname(archivoLog), { recursive: true }); fs.appendFileSync(archivoLog, linea); } catch (e) {}
+  }
+  for (const tipo of ['log', 'warn', 'error']) {
+    const original = console[tipo].bind(console);
+    console[tipo] = (...a) => { original(...a); registrar(tipo.toUpperCase(), ...a.map(x => (x instanceof Error ? x.stack : String(x)))); };
+  }
+  registrar('---- Iniciando Ary la arepa', app.getVersion(), '----');
+
   // Levanta el servidor local (POS, cocina, admin, menú web y sincronización)
-  require('./server.js');
+  let iniciado;
+  try {
+    iniciado = require('./server.js').iniciado;
+  } catch (e) {
+    console.error('Error al cargar el servidor:', e);
+    iniciado = Promise.reject(e);
+  }
+  iniciado.catch(() => {});
 
   let mainWindow = null;
 
   // Espera a que el servidor local responda antes de abrir la pantalla
-  function esperarServidor(intentos = 60) {
+  function esperarServidor(intentos = 120) {
     return new Promise((resolve, reject) => {
       const probar = (n) => {
         http.get(`${BASE}/api/estado-horarios`, res => { res.resume(); resolve(); })
@@ -96,7 +119,7 @@ if (!singleInstanceLock) {
 
     // Los enlaces externos (WhatsApp, mapas) se abren en el navegador normal
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-      if (url.startsWith(BASE)) return { action: 'allow' };
+      if (BASE && url.startsWith(BASE)) return { action: 'allow' };
       shell.openExternal(url);
       return { action: 'deny' };
     });
@@ -104,12 +127,20 @@ if (!singleInstanceLock) {
     mainWindow.on('closed', () => { mainWindow = null; });
 
     try {
+      PUERTO = await iniciado;
+      BASE = `http://127.0.0.1:${PUERTO}`;
+      if (PUERTO !== 3000) mainWindow.setTitle(`Ary la arepa (puerto ${PUERTO})`);
       await esperarServidor();
       mainWindow.loadURL(`${BASE}/pos.html`);
     } catch (e) {
+      console.error('No arrancó el sistema:', e);
+      const ocupado = e && e.code === 'EADDRINUSE';
       dialog.showErrorBox('Ary la arepa',
-        `No se pudo iniciar el sistema en el puerto ${PUERTO}.\n\n` +
-        'Puede que otro programa esté usando ese puerto. Cierra otros programas o reinicia el computador e intenta de nuevo.');
+        (ocupado
+          ? 'No se pudo iniciar el sistema: los puertos 3000 a 3010 están ocupados.\n\n' +
+            'Puede que una versión anterior del programa siga abierta. Ciérrala desde el Administrador de tareas o reinicia el computador.'
+          : `No se pudo iniciar el sistema.\n\nDetalle: ${(e && e.message) || e}`) +
+        `\n\nRegistro del error: ${archivoLog}`);
       app.quit();
     }
   }

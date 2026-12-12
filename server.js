@@ -1033,12 +1033,39 @@ io.on('connection', (socket) => {
   });
 });
 
-const PORT = process.env.PORT || 3000;
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') console.error(`⛔ El puerto ${PORT} ya está en uso. ¿El programa ya está abierto?`);
-  else console.error('⛔ Error del servidor:', err.message);
+// Puerto: si se definió PORT (Render) se usa ese exacto; si no, se prueba 3000
+// y, si está ocupado por otro programa, los siguientes (3001, 3002...)
+const PUERTO_FIJO = Boolean(process.env.PORT);
+let PORT = Number(process.env.PORT) || 3000;
+
+const iniciado = new Promise((resolve, reject) => {
+  const intentar = (puerto, restantes) => {
+    PORT = puerto;
+    const alFallar = (err) => {
+      server.off('listening', alEscuchar); // que no se dispare luego con el puerto equivocado
+      if (err.code === 'EADDRINUSE' && !PUERTO_FIJO && restantes > 0) {
+        console.warn(`⚠️ El puerto ${puerto} está ocupado, probando el ${puerto + 1}...`);
+        return intentar(puerto + 1, restantes - 1);
+      }
+      console.error(err.code === 'EADDRINUSE'
+        ? `⛔ El puerto ${puerto} ya está en uso. ¿El programa ya está abierto?`
+        : `⛔ Error del servidor: ${err.message}`);
+      reject(err);
+    };
+    const alEscuchar = () => {
+      server.off('error', alFallar);
+      server.on('error', (err) => console.error('⛔ Error del servidor:', err.message));
+      console.log(`✓ Servidor activo en puerto ${puerto}`);
+      sync.iniciar();
+      resolve(puerto);
+    };
+    server.once('error', alFallar);
+    server.once('listening', alEscuchar);
+    server.listen(puerto, '0.0.0.0');
+  };
+  intentar(PORT, 10);
 });
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`✓ Servidor activo en puerto ${PORT}`);
-  sync.iniciar();
-});
+iniciado.catch(() => {}); // el error ya se mostró arriba
+
+// El programa de escritorio (main.js) espera esta promesa para saber el puerto
+module.exports = { iniciado };
