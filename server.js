@@ -942,6 +942,7 @@ app.post('/api/caja/cerrar', (req, res) => {
     ...DB.turnoActual,
     ...calcularResumenTurno(DB.turnoActual),
     horaCierre: horaCO(),
+    cierreTs: Date.now(),
     estado: 'CERRADA'
   };
   if (!Array.isArray(DB.historialTurnos)) DB.historialTurnos = [];

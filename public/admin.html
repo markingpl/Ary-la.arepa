@@ -82,6 +82,9 @@
             <i class="fa-solid fa-clipboard-list text-yellow-400"></i> Historial de Pedidos
           </button>
 
+          <button onclick="mostrarVista('cierres')" id="nav-cierres" class="w-full flex items-center gap-3 p-2 text-stone-400 hover:bg-neutral-800 font-bold rounded-xl text-left transition">
+            <i class="fa-solid fa-cash-register text-yellow-400"></i> Cierres de Caja
+          </button>
           <button onclick="mostrarVista('menu')" id="nav-menu" class="w-full flex items-center gap-3 p-2 text-stone-400 hover:bg-neutral-800 font-bold rounded-xl text-left transition">
             <i class="fa-solid fa-utensils text-yellow-400"></i> Editor de Menú & Fotos
           </button>
@@ -156,6 +159,15 @@
               <button onclick="filtrarPeriodo('mes')" id="btn-p-mes" class="px-3 py-1.5 rounded-lg text-stone-300">Este Mes</button>
               <button onclick="filtrarPeriodo('todo')" id="btn-p-todo" class="px-3 py-1.5 rounded-lg text-stone-300">Todo el Historial</button>
             </div>
+            <label class="flex items-center gap-2 bg-neutral-800 border border-stone-700 px-3 py-1.5 rounded-xl text-xs font-bold text-stone-300" title="Ver un día específico">
+              <i class="fa-regular fa-calendar"></i> Día:
+              <input type="date" id="filtro-dia-reportes" onchange="this.value ? filtrarPeriodo('dia') : filtrarPeriodo('hoy')" class="bg-transparent text-white text-xs outline-none [color-scheme:dark]">
+            </label>
+            <div class="flex bg-neutral-800 border border-stone-700 p-1 rounded-xl text-xs font-bold" title="Cómo ver los datos">
+              <button onclick="cambiarModoVista('reportes','grafico')" id="btn-v-reportes-grafico" class="px-3 py-1.5 rounded-lg"><i class="fa-solid fa-chart-column mr-1"></i>Gráfico</button>
+              <button onclick="cambiarModoVista('reportes','tabla')" id="btn-v-reportes-tabla" class="px-3 py-1.5 rounded-lg"><i class="fa-solid fa-table mr-1"></i>Tabla</button>
+              <button onclick="cambiarModoVista('reportes','lista')" id="btn-v-reportes-lista" class="px-3 py-1.5 rounded-lg"><i class="fa-solid fa-list mr-1"></i>Lista</button>
+            </div>
             <button onclick="exportarExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-lg">
               <i class="fa-solid fa-file-excel"></i> Descargar Excel (.xlsx)
             </button>
@@ -188,11 +200,13 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl">
             <h3 class="font-black text-yellow-400 text-sm mb-4">Ventas Diarias ($ COP)</h3>
-            <div class="h-64"><canvas id="chart-ventas-dias"></canvas></div>
+            <div class="zona-grafico h-64"><canvas id="chart-ventas-dias"></canvas></div>
+            <div class="zona-datos hidden" data-clave="ventasDias"></div>
           </div>
           <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl">
             <h3 class="font-black text-yellow-400 text-sm mb-4">Horas de Mayor Venta (Horas Pico)</h3>
-            <div class="h-64"><canvas id="chart-horas-pico"></canvas></div>
+            <div class="zona-grafico h-64"><canvas id="chart-horas-pico"></canvas></div>
+            <div class="zona-datos hidden" data-clave="horasPico"></div>
           </div>
         </div>
 
@@ -201,7 +215,8 @@
             <i class="fa-solid fa-ranking-star"></i> Ranking de Arepas Más Vendidas (Unidades)
           </h3>
           <p class="text-[11px] text-stone-400 mb-4">Según el periodo seleccionado arriba. No incluye pedidos cancelados.</p>
-          <div id="box-chart-top-arepas" class="h-72"><canvas id="chart-top-arepas"></canvas></div>
+          <div id="box-chart-top-arepas" class="zona-grafico h-72"><canvas id="chart-top-arepas"></canvas></div>
+            <div class="zona-datos hidden" data-clave="arepas"></div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -209,11 +224,13 @@
             <h3 class="font-black text-sky-400 text-sm mb-4 flex items-center gap-2">
               <i class="fa-solid fa-bottle-water"></i> Ranking Bebidas Más Vendidas (Unidades)
             </h3>
-            <div class="h-64"><canvas id="chart-top-bebidas"></canvas></div>
+            <div class="zona-grafico h-64"><canvas id="chart-top-bebidas"></canvas></div>
+            <div class="zona-datos hidden" data-clave="bebidas"></div>
           </div>
           <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl">
             <h3 class="font-black text-yellow-400 text-sm mb-4">Proporción de Pagos (Digital vs Efectivo)</h3>
-            <div class="h-64 flex items-center justify-center"><canvas id="chart-pagos"></canvas></div>
+            <div class="zona-grafico h-64 flex items-center justify-center"><canvas id="chart-pagos"></canvas></div>
+            <div class="zona-datos hidden" data-clave="pagos"></div>
           </div>
         </div>
       </section>
@@ -235,10 +252,43 @@
               <option value="ENTREGADO">Entregados</option>
               <option value="CANCELADO">Cancelados / Rechazados</option>
             </select>
+            <label class="flex items-center gap-2 bg-neutral-800 border border-stone-700 px-3 py-1.5 rounded-xl text-xs font-bold text-stone-300" title="Ver solo los pedidos de un día">
+              <i class="fa-regular fa-calendar"></i> Día:
+              <input type="date" id="filtro-dia-historial" onchange="filtrarHistorialPedidos()" class="bg-transparent text-white text-xs outline-none [color-scheme:dark]">
+            </label>
+            <button onclick="ponerDia('filtro-dia-historial', 0, filtrarHistorialPedidos)" class="bg-neutral-800 border border-stone-700 px-3 py-2 rounded-xl text-xs font-bold text-stone-300 hover:bg-neutral-700">Hoy</button>
+            <button onclick="ponerDia('filtro-dia-historial', -1, filtrarHistorialPedidos)" class="bg-neutral-800 border border-stone-700 px-3 py-2 rounded-xl text-xs font-bold text-stone-300 hover:bg-neutral-700">Ayer</button>
+            <button onclick="ponerDia('filtro-dia-historial', null, filtrarHistorialPedidos)" class="bg-neutral-800 border border-stone-700 px-3 py-2 rounded-xl text-xs font-bold text-stone-400 hover:bg-neutral-700" title="Quitar el filtro de día">Todos los días</button>
           </div>
         </div>
 
+        <div id="resumen-historial-dia" class="hidden bg-neutral-900 border border-yellow-700/50 p-4 rounded-2xl text-xs text-stone-300 flex flex-wrap gap-x-6 gap-y-1"></div>
         <div class="space-y-4" id="contenedor-historial-pedidos"></div>
+      </section>
+
+      <!-- HISTORIAL DE CIERRES DE CAJA -->
+      <section id="vista-cierres" class="hidden space-y-6">
+        <div class="flex flex-wrap justify-between items-center gap-4 bg-neutral-900 border border-stone-800 p-4 rounded-2xl">
+          <div>
+            <h1 class="text-2xl font-black text-yellow-400">Historial de Cierres de Caja</h1>
+            <p class="text-xs text-stone-400">Cada turno cerrado en la caja: cajero, base, ventas por forma de pago y efectivo esperado.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="flex items-center gap-2 bg-neutral-800 border border-stone-700 px-3 py-1.5 rounded-xl text-xs font-bold text-stone-300">
+              <i class="fa-regular fa-calendar"></i> Día:
+              <input type="date" id="filtro-dia-cierres" onchange="renderCierresCaja()" class="bg-transparent text-white text-xs outline-none [color-scheme:dark]">
+            </label>
+            <button onclick="ponerDia('filtro-dia-cierres', null, renderCierresCaja)" class="bg-neutral-800 border border-stone-700 px-3 py-2 rounded-xl text-xs font-bold text-stone-400 hover:bg-neutral-700">Todos los días</button>
+            <div class="flex bg-neutral-800 border border-stone-700 p-1 rounded-xl text-xs font-bold">
+              <button onclick="cambiarModoVista('cierres','grafico')" id="btn-v-cierres-grafico" class="px-3 py-1.5 rounded-lg"><i class="fa-solid fa-chart-column mr-1"></i>Gráfico</button>
+              <button onclick="cambiarModoVista('cierres','tabla')" id="btn-v-cierres-tabla" class="px-3 py-1.5 rounded-lg"><i class="fa-solid fa-table mr-1"></i>Tabla</button>
+              <button onclick="cambiarModoVista('cierres','lista')" id="btn-v-cierres-lista" class="px-3 py-1.5 rounded-lg"><i class="fa-solid fa-list mr-1"></i>Lista</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="kpis-cierres"></div>
+        <div id="contenedor-cierres"></div>
       </section>
 
       <!-- 2. EDITOR DE MENÚ & FOTOS (TOTALMENTE MEJORADO CON AGREGAR Y FOTOS) -->
@@ -978,7 +1028,7 @@
     }
 
     function mostrarVista(vista) {
-      const vistas = ['reportes', 'historial', 'menu', 'gastos', 'costos', 'nomina', 'inventario', 'cupones', 'qr-mesas', 'barrios', 'usuarios', 'backup', 'sync'];
+      const vistas = ['reportes', 'historial', 'cierres', 'menu', 'gastos', 'costos', 'nomina', 'inventario', 'cupones', 'qr-mesas', 'barrios', 'usuarios', 'backup', 'sync'];
       if (vista === 'sync') cargarEstadoSync(true);
       vistas.forEach(v => {
         const el = document.getElementById(`vista-${v}`);
@@ -991,6 +1041,7 @@
 
       if (vista === 'menu') { mostrarSubMenu(subMenuActual || 'arepas'); renderMenuEditor(); }
       else if (vista === 'historial') cargarYRenderizarHistorial();
+      else if (vista === 'cierres') cargarCierresCaja();
       else if (vista === 'gastos') renderGastosAdmin();
       else if (vista === 'costos') renderCostosMargen();
       else if (vista === 'nomina') renderNominaAdmin();
@@ -1292,6 +1343,7 @@
     function filtrarHistorialPedidos() {
       const busq = (document.getElementById('busqueda-pedido-input').value || '').toLowerCase().trim();
       const filtroEst = document.getElementById('filtro-estado-historial').value;
+      const dia = document.getElementById('filtro-dia-historial').value;
       const contenedor = document.getElementById('contenedor-historial-pedidos');
 
       const filtrados = (todosLosPedidos || []).filter(p => {
@@ -1300,8 +1352,35 @@
         const num = (p.numero || '').toLowerCase();
         const tel = (p.cliente && p.cliente.celular ? p.cliente.celular : '');
         const matchBusq = !busq || cliNombre.includes(busq) || num.includes(busq) || tel.includes(busq);
-        return matchEst && matchBusq;
+        const matchDia = !dia || claveDia(p.timestamp) === dia;
+        return matchEst && matchBusq && matchDia;
       });
+
+      // Resumen del día elegido (sin contar cancelados)
+      const cajaResumen = document.getElementById('resumen-historial-dia');
+      if (dia) {
+        const delDia = (todosLosPedidos || []).filter(p => claveDia(p.timestamp) === dia);
+        const validos = delDia.filter(p => p.estado !== 'CANCELADO');
+        const m = { efectivo: 0, digital: 0, rappi: 0 };
+        validos.forEach(p => desglosePagos(p).forEach(({ metodo, monto }) => {
+          metodo = metodo || '';
+          if (metodo.includes('Pauta')) return;
+          if (metodo.includes('Nequi') || metodo.includes('Bre-B') || metodo.includes('Transferencia')) m.digital += Number(monto) || 0;
+          else if (metodo === 'Rappi') m.rappi += Number(monto) || 0;
+          else m.efectivo += Number(monto) || 0;
+        }));
+        cajaResumen.innerHTML = `
+          <span class="font-black text-yellow-400"><i class="fa-regular fa-calendar mr-1"></i>${textoDia(dia)}</span>
+          <span>Pedidos: <b class="text-white">${validos.length}</b></span>
+          <span>Vendido: <b class="text-green-400">${fmtDinero(validos.reduce((a, p) => a + (Number(p.total) || 0), 0))}</b></span>
+          <span>Efectivo: <b class="text-white">${fmtDinero(m.efectivo)}</b></span>
+          <span>Nequi / Digital: <b class="text-white">${fmtDinero(m.digital)}</b></span>
+          ${m.rappi ? `<span>Rappi: <b class="text-white">${fmtDinero(m.rappi)}</b></span>` : ''}
+          <span>Cancelados: <b class="text-red-400">${delDia.length - validos.length}</b></span>`;
+        cajaResumen.classList.remove('hidden');
+      } else {
+        cajaResumen.classList.add('hidden');
+      }
 
       if (filtrados.length === 0) {
         contenedor.innerHTML = `<div class="bg-neutral-900 border border-stone-800 p-8 rounded-2xl text-center text-stone-500 italic">No se encontraron pedidos con este filtro.</div>`;
@@ -1594,11 +1673,202 @@
       return [{ metodo: p.metodoPago || 'Efectivo', monto: Number(p.total) || 0 }];
     }
 
+    // ==========================================
+    // DÍAS, MODOS DE VISTA (GRÁFICO / TABLA / LISTA)
+    // ==========================================
+    // Día en formato del selector de fecha (aaaa-mm-dd), en hora local
+    function claveDia(ts) {
+      const d = new Date(Number(ts) || Date.now());
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function textoDia(clave) {
+      const [y, m, d] = clave.split('-').map(Number);
+      const t = new Date(y, m - 1, d).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      return t.charAt(0).toUpperCase() + t.slice(1);
+    }
+    // desplazamiento: 0 = hoy, -1 = ayer, null = quitar el filtro
+    function ponerDia(idInput, desplazamiento, alCambiar) {
+      document.getElementById(idInput).value = desplazamiento === null ? '' : claveDia(Date.now() + desplazamiento * 864e5);
+      alCambiar();
+    }
+    const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmtDinero = n => '$' + (Number(n) || 0).toLocaleString('es-CO');
+    const fmtCelda = (v, tipo) => tipo === 'dinero' ? fmtDinero(v) : tipo === 'pct' ? `${v}%` : escHtml(v);
+
+    const modosVista = {
+      reportes: localStorage.getItem('modoVista-reportes') || 'grafico',
+      cierres: localStorage.getItem('modoVista-cierres') || 'tabla'
+    };
+    function pintarBotonesModo(grupo) {
+      ['grafico', 'tabla', 'lista'].forEach(m => {
+        const b = document.getElementById(`btn-v-${grupo}-${m}`);
+        if (b) b.className = 'px-3 py-1.5 rounded-lg ' + (m === modosVista[grupo] ? 'bg-yellow-400 text-black font-black' : 'text-stone-300');
+      });
+    }
+    function cambiarModoVista(grupo, modo) {
+      modosVista[grupo] = modo;
+      localStorage.setItem(`modoVista-${grupo}`, modo);
+      pintarBotonesModo(grupo);
+      if (grupo === 'reportes') { if (modo === 'grafico') renderGraficas(); else renderZonasDatos(); }
+      else renderCierresCaja();
+    }
+    pintarBotonesModo('reportes');
+    pintarBotonesModo('cierres');
+
+    // d = { columnas, tipos, filas, iValor (columna de la barra en lista), ranking, total (índices a sumar) }
+    function htmlTablaDatos(d) {
+      const alinear = t => (t === 'txt' ? 'text-left' : 'text-right');
+      const fila = (celdas, clase = '') => `<tr class="${clase}">${celdas.map((v, i) => `<td class="px-3 py-2 ${alinear(d.tipos[i])}">${v}</td>`).join('')}</tr>`;
+      let html = `<div class="overflow-auto max-h-80 rounded-xl border border-stone-800"><table class="w-full text-xs">
+        <thead class="bg-neutral-800 text-stone-400 uppercase text-[10px] sticky top-0"><tr>${d.columnas.map((c, i) => `<th class="px-3 py-2 ${alinear(d.tipos[i])}">${c}</th>`).join('')}</tr></thead>
+        <tbody class="divide-y divide-stone-800 text-stone-200">${d.filas.map(f => fila(f.map((v, i) => fmtCelda(v, d.tipos[i])))).join('')}`;
+      if (d.total) {
+        const tot = d.columnas.map((c, i) => i === 0 ? 'TOTAL' : d.total.includes(i) ? fmtCelda(d.filas.reduce((a, f) => a + (Number(f[i]) || 0), 0), d.tipos[i]) : '');
+        html += fila(tot, 'bg-neutral-800/70 font-black text-yellow-400');
+      }
+      return html + '</tbody></table></div>';
+    }
+    function htmlListaDatos(d) {
+      const iv = d.iValor;
+      const max = Math.max(1, ...d.filas.map(f => Number(f[iv]) || 0));
+      return `<div class="space-y-2 max-h-80 overflow-auto pr-1">${d.filas.map((f, n) => {
+        const detalle = f.map((v, i) => (i === 0 || i === iv) ? '' : `${d.columnas[i]}: <b class="text-stone-200">${fmtCelda(v, d.tipos[i])}</b>`).filter(Boolean).join(' · ');
+        const pct = Math.round((Number(f[iv]) || 0) * 100 / max);
+        return `<div class="bg-neutral-800/60 border border-stone-800 rounded-xl p-3">
+          <div class="flex items-center gap-3">
+            ${d.ranking ? `<span class="w-7 h-7 flex-shrink-0 rounded-lg flex items-center justify-center font-black text-xs ${n === 0 ? 'bg-yellow-400 text-black' : 'bg-neutral-700 text-stone-300'}">${n + 1}</span>` : ''}
+            <div class="flex-1 min-w-0">
+              <div class="font-bold text-white text-sm truncate">${escHtml(f[0])}</div>
+              ${detalle ? `<div class="text-[11px] text-stone-400">${detalle}</div>` : ''}
+            </div>
+            <div class="font-black text-yellow-400 text-sm">${fmtCelda(f[iv], d.tipos[iv])}${d.tipos[iv] === 'num' && d.unidad ? ` <span class="text-[10px] text-stone-400 font-bold">${d.unidad}</span>` : ''}</div>
+          </div>
+          <div class="h-1.5 bg-neutral-700 rounded-full mt-2 overflow-hidden"><div class="h-full bg-yellow-400 rounded-full" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join('')}</div>`;
+    }
+
+    let datosReportes = {};
+    function renderZonasDatos() {
+      const modo = modosVista.reportes;
+      document.querySelectorAll('#vista-reportes .zona-grafico').forEach(z => z.classList.toggle('hidden', modo !== 'grafico'));
+      document.querySelectorAll('#vista-reportes .zona-datos').forEach(z => {
+        z.classList.toggle('hidden', modo === 'grafico');
+        if (modo === 'grafico') return;
+        const d = datosReportes[z.dataset.clave];
+        z.innerHTML = (!d || !d.filas.length)
+          ? '<p class="text-xs text-stone-500 italic py-8 text-center">Sin ventas en este periodo.</p>'
+          : (modo === 'tabla' ? htmlTablaDatos(d) : htmlListaDatos(d));
+      });
+    }
+
+    // ==========================================
+    // HISTORIAL DE CIERRES DE CAJA
+    // ==========================================
+    let cierresCaja = [];
+    let chartCierres = null;
+    async function cargarCierresCaja() {
+      try { cierresCaja = await (await fetch('/api/caja/historial')).json(); } catch (e) { cierresCaja = []; }
+      renderCierresCaja();
+    }
+    function diaCierre(c) {
+      if (c.aperturaTs) return claveDia(c.aperturaTs);
+      const m = String(c.fecha || '').match(/(\d+)\/(\d+)\/(\d+)/);
+      return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+    }
+    function renderCierresCaja() {
+      const dia = document.getElementById('filtro-dia-cierres').value;
+      const lista = (cierresCaja || []).filter(c => !dia || diaCierre(c) === dia);
+      const sumar = campo => lista.reduce((a, c) => a + (Number(c[campo]) || 0), 0);
+
+      const kpi = (titulo, valor, color, sub) => `<div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl">
+        <div class="text-xs text-stone-400 font-bold uppercase">${titulo}</div>
+        <div class="text-2xl font-black ${color} mt-2">${valor}</div>
+        <div class="text-[10px] text-stone-500 mt-1">${sub}</div></div>`;
+      document.getElementById('kpis-cierres').innerHTML =
+        kpi('Turnos cerrados', lista.length, 'text-white', dia ? textoDia(dia) : 'Todos los días') +
+        kpi('Total vendido', fmtDinero(sumar('totalVentas')), 'text-green-400', `${sumar('totalPedidos')} pedidos`) +
+        kpi('Efectivo', fmtDinero(sumar('ventasEfectivo')), 'text-yellow-400', `Base total ${fmtDinero(sumar('baseInicial'))}`) +
+        kpi('Nequi / Digital', fmtDinero(sumar('ventasDigital')), 'text-fuchsia-400', `Rappi ${fmtDinero(sumar('ventasRappi'))} · ${sumar('ventasPauta')} pautas`);
+
+      const cont = document.getElementById('contenedor-cierres');
+      if (chartCierres) { chartCierres.destroy(); chartCierres = null; }
+      if (!lista.length) {
+        cont.innerHTML = `<div class="bg-neutral-900 border border-stone-800 p-8 rounded-2xl text-center text-stone-500 italic">${dia ? 'No hay cierres de caja ese día.' : 'Todavía no hay cierres de caja registrados.'}</div>`;
+        return;
+      }
+
+      const modo = modosVista.cierres;
+      const etiqueta = c => `${c.fecha || ''} ${c.horaCierre ? '· ' + c.horaCierre : ''}`.trim();
+      if (modo === 'grafico') {
+        const orden = [...lista].reverse(); // del más antiguo al más reciente
+        cont.innerHTML = `<div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl">
+          <h3 class="font-black text-yellow-400 text-sm mb-4">Ventas por cierre de caja ($ COP)</h3>
+          <div class="h-80"><canvas id="chart-cierres"></canvas></div></div>`;
+        chartCierres = new Chart(document.getElementById('chart-cierres').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: orden.map(etiqueta),
+            datasets: [
+              { label: 'Efectivo', data: orden.map(c => Number(c.ventasEfectivo) || 0), backgroundColor: '#22c55e', borderRadius: 4 },
+              { label: 'Nequi / Digital', data: orden.map(c => Number(c.ventasDigital) || 0), backgroundColor: '#c026d3', borderRadius: 4 },
+              { label: 'Rappi', data: orden.map(c => Number(c.ventasRappi) || 0), backgroundColor: '#f97316', borderRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom' },
+              tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtDinero(ctx.raw)}`, afterTitle: items => `Cajero: ${orden[items[0].dataIndex].cajero || '-'}` } }
+            },
+            scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { callback: v => fmtDinero(v) } } }
+          }
+        });
+        return;
+      }
+
+      if (modo === 'tabla') {
+        cont.innerHTML = `<div class="bg-neutral-900 border border-stone-800 p-4 rounded-2xl">${htmlTablaDatos({
+          columnas: ['Fecha', 'Cajero', 'Apertura', 'Cierre', 'Base', 'Efectivo', 'Nequi / Digital', 'Rappi', 'Pautas', 'Pedidos', 'Total ventas', 'Efectivo esperado'],
+          tipos: ['txt', 'txt', 'txt', 'txt', 'dinero', 'dinero', 'dinero', 'dinero', 'num', 'num', 'dinero', 'dinero'],
+          filas: lista.map(c => [c.fecha || '-', c.cajero || '-', c.horaApertura || '-', c.horaCierre || '-', c.baseInicial, c.ventasEfectivo, c.ventasDigital, c.ventasRappi, c.ventasPauta || 0, c.totalPedidos || 0, c.totalVentas, c.totalEnCajaEsperado ?? c.totalCajaEsperado]),
+          total: [4, 5, 6, 7, 8, 9, 10, 11]
+        }).replace('max-h-80', 'max-h-[65vh]')}</div>`;
+        return;
+      }
+
+      // Lista: una tarjeta por cierre
+      const dato = (t, v, color = 'text-white') => `<div><div class="text-[10px] text-stone-500 uppercase font-bold">${t}</div><div class="font-black ${color}">${v}</div></div>`;
+      cont.innerHTML = `<div class="space-y-3">${lista.map(c => `
+        <div class="bg-neutral-900 border border-stone-800 rounded-2xl p-5">
+          <div class="flex flex-wrap justify-between items-center gap-2 border-b border-stone-800 pb-3 mb-3">
+            <div>
+              <div class="font-black text-yellow-400 text-lg"><i class="fa-solid fa-cash-register mr-1"></i> ${escHtml(c.fecha || '-')}</div>
+              <div class="text-xs text-stone-400">Cajero: <b class="text-white">${escHtml(c.cajero || '-')}</b> · Abrió ${escHtml(c.horaApertura || '-')} · Cerró ${escHtml(c.horaCierre || '-')}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] text-stone-500 uppercase font-bold">Total ventas</div>
+              <div class="text-2xl font-black text-green-400">${fmtDinero(c.totalVentas)}</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 text-sm">
+            ${dato('Base', fmtDinero(c.baseInicial))}
+            ${dato('Efectivo', fmtDinero(c.ventasEfectivo), 'text-yellow-400')}
+            ${dato('Nequi / Digital', fmtDinero(c.ventasDigital), 'text-fuchsia-400')}
+            ${dato('Rappi', fmtDinero(c.ventasRappi), 'text-orange-400')}
+            ${dato('Pautas', c.ventasPauta || 0)}
+            ${dato('Pedidos', c.totalPedidos || 0)}
+            ${dato('Efectivo esperado', fmtDinero(c.totalEnCajaEsperado ?? c.totalCajaEsperado), 'text-green-400')}
+          </div>
+        </div>`).join('')}</div>`;
+    }
+
     function filtrarPeriodo(p) {
       periodoSeleccionado = p;
       ['hoy', '7dias', 'mes', 'todo'].forEach(x => {
         document.getElementById(`btn-p-${x}`).className = x === p ? 'px-3 py-1.5 rounded-lg bg-yellow-400 text-black font-black' : 'px-3 py-1.5 rounded-lg text-stone-300';
       });
+      if (p !== 'dia') document.getElementById('filtro-dia-reportes').value = '';
       aplicarFiltroPeriodo();
     }
 
@@ -1614,6 +1884,7 @@
         if (periodoSeleccionado === 'hoy') return time >= inicioHoy;
         if (periodoSeleccionado === '7dias') return time >= sieteDias;
         if (periodoSeleccionado === 'mes') return time >= inicioMes;
+        if (periodoSeleccionado === 'dia') return claveDia(time) === document.getElementById('filtro-dia-reportes').value;
         return true;
       });
 
@@ -1681,6 +1952,10 @@
       }));
       const orden = Object.entries(conteo).sort((a, b) => b[1] - a[1]);
       const total = orden.reduce((a, b) => a + b[1], 0);
+      datosReportes.arepas = {
+        columnas: ['Arepa', 'Unidades', '% del total'], tipos: ['txt', 'num', 'pct'], iValor: 1, ranking: true, unidad: 'und', total: [1],
+        filas: total ? orden.map(([n, c]) => [n, c, Math.round(c * 100 / total)]) : []
+      };
 
       document.getElementById('box-chart-top-arepas').style.height = `${Math.max(220, orden.length * 38 + 40)}px`;
       if (chartArepas) chartArepas.destroy();
@@ -1712,11 +1987,22 @@
       Chart.defaults.color = '#a8a29e';
       renderRankingArepas();
 
-      const ventasPorDia = {};
+      // Ventas por día, en orden del más antiguo al más reciente
+      const porDia = {};
       pedidosFiltrados.forEach(p => {
-        const f = new Date(p.timestamp||Date.now()).toLocaleDateString('es-CO', { day:'2-digit', month:'short' });
-        ventasPorDia[f] = (ventasPorDia[f]||0) + (p.total||0);
+        const k = claveDia(p.timestamp);
+        if (!porDia[k]) porDia[k] = { ventas: 0, pedidos: 0 };
+        porDia[k].ventas += (p.total || 0);
+        porDia[k].pedidos++;
       });
+      const diasOrden = Object.keys(porDia).sort();
+      const etiquetaDia = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' }); };
+      const ventasPorDia = {};
+      diasOrden.forEach(k => ventasPorDia[etiquetaDia(k)] = porDia[k].ventas);
+      datosReportes.ventasDias = {
+        columnas: ['Día', 'Pedidos', 'Ventas'], tipos: ['txt', 'num', 'dinero'], iValor: 2, total: [1, 2],
+        filas: [...diasOrden].reverse().map(k => [textoDia(k), porDia[k].pedidos, porDia[k].ventas])
+      };
       if (chartV) chartV.destroy();
       chartV = new Chart(document.getElementById('chart-ventas-dias').getContext('2d'), {
         type: 'line',
@@ -1725,11 +2011,21 @@
       });
 
       const horasRango = [16,17,18,19,20,21,22], horasData = [0,0,0,0,0,0,0];
+      const porHora = {};
       pedidosFiltrados.forEach(p => {
         const h = new Date(p.timestamp||Date.now()).getHours();
         const idx = horasRango.indexOf(h);
         if (idx !== -1) horasData[idx]++;
+        if (!porHora[h]) porHora[h] = { pedidos: 0, ventas: 0 };
+        porHora[h].pedidos++;
+        porHora[h].ventas += (p.total || 0);
       });
+      // En tabla y lista salen todas las horas con ventas (no solo de 4 a 10 PM)
+      const nombreHora = h => `${h % 12 || 12}:00 ${h < 12 ? 'AM' : 'PM'} – ${(h + 1) % 12 || 12}:00 ${(h + 1) % 24 < 12 ? 'AM' : 'PM'}`;
+      datosReportes.horasPico = {
+        columnas: ['Hora', 'Pedidos', 'Ventas'], tipos: ['txt', 'num', 'dinero'], iValor: 1, unidad: 'pedidos', total: [1, 2],
+        filas: Object.keys(porHora).map(Number).sort((a, b) => a - b).map(h => [nombreHora(h), porHora[h].pedidos, porHora[h].ventas])
+      };
       if (chartH) chartH.destroy();
       chartH = new Chart(document.getElementById('chart-horas-pico').getContext('2d'), {
         type: 'bar',
@@ -1745,6 +2041,11 @@
         });
       });
       const ordenBeb = Object.entries(conteoBebidas).sort((a,b)=>b[1]-a[1]);
+      const totalBeb = ordenBeb.reduce((a, b) => a + b[1], 0);
+      datosReportes.bebidas = {
+        columnas: ['Bebida', 'Unidades', '% del total'], tipos: ['txt', 'num', 'pct'], iValor: 1, ranking: true, unidad: 'und', total: [1],
+        filas: ordenBeb.map(([n, c]) => [n, c, Math.round(c * 100 / totalBeb)])
+      };
 
       if (chartBeb) chartBeb.destroy();
       chartBeb = new Chart(document.getElementById('chart-top-bebidas').getContext('2d'), {
@@ -1757,13 +2058,22 @@
       });
 
       let cantNequi = 0, cantEfectivo = 0, cantRappi = 0;
+      const montos = { 'Nequi / Bre-B': 0, 'Efectivo': 0, 'Rappi': 0 };
+      let cantPauta = 0;
       // En una cuenta dividida cuenta cada forma de pago usada
-      pedidosFiltrados.forEach(p => desglosePagos(p).forEach(({ metodo }) => {
+      pedidosFiltrados.forEach(p => desglosePagos(p).forEach(({ metodo, monto }) => {
         metodo = metodo || '';
-        if (metodo.includes('Nequi') || metodo.includes('Bre-B') || metodo.includes('Transferencia')) cantNequi++;
-        else if (metodo === 'Rappi') cantRappi++;
-        else cantEfectivo++;
+        if (metodo.includes('Pauta')) { cantPauta++; return; }
+        if (metodo.includes('Nequi') || metodo.includes('Bre-B') || metodo.includes('Transferencia')) { cantNequi++; montos['Nequi / Bre-B'] += Number(monto) || 0; }
+        else if (metodo === 'Rappi') { cantRappi++; montos['Rappi'] += Number(monto) || 0; }
+        else { cantEfectivo++; montos['Efectivo'] += Number(monto) || 0; }
       }));
+      const filasPagos = [['Nequi / Bre-B', cantNequi, montos['Nequi / Bre-B']], ['Efectivo', cantEfectivo, montos['Efectivo']], ['Rappi', cantRappi, montos['Rappi']]];
+      if (cantPauta) filasPagos.push(['Pauta / Cortesía', cantPauta, 0]);
+      datosReportes.pagos = {
+        columnas: ['Forma de pago', 'Pagos', 'Monto'], tipos: ['txt', 'num', 'dinero'], iValor: 2, total: [1, 2],
+        filas: filasPagos.filter(f => f[1] > 0)
+      };
 
       if (chartPag) chartPag.destroy();
       chartPag = new Chart(document.getElementById('chart-pagos').getContext('2d'), {
@@ -1771,6 +2081,8 @@
         data: { labels: ['Nequi/Bre-B', 'Efectivo', 'Rappi'], datasets: [{ data: [cantNequi, cantEfectivo, cantRappi], backgroundColor: ['#c026d3', '#22c55e', '#f97316'], borderWidth: 0 }] },
         options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
       });
+
+      renderZonasDatos(); // muestra gráfico, tabla o lista según el modo elegido
     }
 
     // ==========================================
