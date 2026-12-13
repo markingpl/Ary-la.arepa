@@ -21,15 +21,15 @@
         </div>
         <div>
           <h2 class="text-sm font-black text-yellow-400 leading-tight">Ary la arepa • Bot</h2>
-          <span class="text-[10px] text-green-400 font-bold">En línea 24/7 (Popayán)</span>
+          <span class="text-[12px] text-green-400 font-bold">En línea 24/7 (Popayán)</span>
         </div>
       </div>
 
       <div class="flex items-center gap-2">
-        <label class="text-[10px] text-stone-300 flex items-center gap-1 cursor-pointer" title="Permite pedir aunque esté fuera del horario de domicilios">
+        <label class="text-[12px] text-stone-300 flex items-center gap-1 cursor-pointer" title="Permite pedir aunque esté fuera del horario de domicilios">
           <input type="checkbox" id="chk-modo-prueba" class="accent-yellow-400"> Modo prueba
         </label>
-        <a href="/cocina.html" target="_blank" class="text-[10px] bg-yellow-400 text-black px-2.5 py-1 rounded-lg font-black" title="Ver si llega a la cocina">
+        <a href="/cocina.html" target="_blank" class="text-[12px] bg-yellow-400 text-black px-2.5 py-1 rounded-lg font-black" title="Ver si llega a la cocina">
           Ver Cocina
         </a>
       </div>
@@ -40,19 +40,19 @@
       <!-- Mensaje Inicial del Bot -->
       <div class="flex justify-start">
         <div class="bg-[#202c33] text-stone-200 p-3 rounded-2xl rounded-tl-none max-w-[85%] space-y-1 shadow">
-          <div class="font-bold text-yellow-400 text-[10px]">Ary la arepa</div>
+          <div class="font-bold text-yellow-400 text-[12px]">Ary la arepa</div>
           <p class="whitespace-pre-line">👋 ¡Hola! Bienvenido a <b>Ary la arepa</b> Popayán 🧀.
 
 Soy el asistente virtual y estoy listo para tomar tu pedido a domicilio.
 
 👉 Escribe <b>"Menú"</b> para ver las arepas o escribe qué deseas ordenar (ej: <i>"Quiero una Campesina y una Coca-Cola"</i>).</p>
-          <span class="text-[9px] text-stone-400 block text-right mt-1">Ahora</span>
+          <span class="text-[11px] text-stone-400 block text-right mt-1">Ahora</span>
         </div>
       </div>
     </main>
 
     <!-- Atajos Rápidos -->
-    <div class="bg-neutral-900 px-3 py-1.5 flex gap-1.5 overflow-x-auto border-t border-stone-800 text-[11px]">
+    <div class="bg-neutral-900 px-3 py-1.5 flex gap-1.5 overflow-x-auto border-t border-stone-800 text-[13px]">
       <button onclick="enviarMensajeRapido('Ver menú')" class="px-2.5 py-1 rounded-full bg-neutral-800 hover:bg-neutral-700 text-stone-300 font-bold whitespace-nowrap">📋 Ver Menú</button>
       <button onclick="enviarMensajeRapido('Quiero una Campesina')" class="px-2.5 py-1 rounded-full bg-neutral-800 hover:bg-neutral-700 text-yellow-400 font-bold whitespace-nowrap">🌽 Pedir Campesina</button>
       <button onclick="enviarMensajeRapido('¿Dónde están ubicados?')" class="px-2.5 py-1 rounded-full bg-neutral-800 hover:bg-neutral-700 text-stone-300 font-bold whitespace-nowrap">📍 Dirección</button>
@@ -107,7 +107,7 @@ Soy el asistente virtual y estoy listo para tomar tu pedido a domicilio.
         <div class="flex justify-end">
           <div class="bg-[#005c4b] text-white p-3 rounded-2xl rounded-tr-none max-w-[85%] shadow">
             <p>${escapar(texto)}</p>
-            <span class="text-[9px] text-stone-300 block text-right mt-1">${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+            <span class="text-[11px] text-stone-300 block text-right mt-1">${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
           </div>
         </div>
       `;
@@ -134,9 +134,9 @@ Soy el asistente virtual y estoy listo para tomar tu pedido a domicilio.
         chat.innerHTML += `
           <div class="flex justify-start">
             <div class="bg-[#202c33] text-stone-200 p-3 rounded-2xl rounded-tl-none max-w-[85%] shadow space-y-1">
-              <div class="font-bold text-yellow-400 text-[10px]">Ary la arepa</div>
+              <div class="font-bold text-yellow-400 text-[12px]">Ary la arepa</div>
               <p class="whitespace-pre-line">${formatoWhatsApp(data.respuesta)}</p>
-              <span class="text-[9px] text-stone-400 block text-right mt-1">${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+              <span class="text-[11px] text-stone-400 block text-right mt-1">${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
             </div>
           </div>
         `;

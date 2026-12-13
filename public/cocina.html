@@ -15,7 +15,7 @@
       <img src="/img/mascota.png" onerror="this.src='https://placehold.co/40x40/facc15/000?text=Ary'" class="w-10 h-10 object-contain">
       <div>
         <h1 class="text-base font-black text-yellow-400 leading-tight">ARY LA AREPA • COCINA KDS</h1>
-        <p class="text-[10px] text-stone-400">Control de comandas en tiempo real</p>
+        <p class="text-[12px] text-stone-400">Control de comandas en tiempo real</p>
       </div>
       <span id="contador-pendientes" class="ml-2 bg-red-600 text-white text-xs px-3 py-1 rounded-full font-black animate-pulse">
         0 Pendientes
@@ -116,14 +116,14 @@
             <div>
               <div class="flex justify-between items-center p-3 border-b border-stone-800 bg-neutral-950">
                 <span class="text-3xl font-black text-yellow-400 tracking-wider">${p.numero}</span>
-                <span class="text-[10px] font-black px-2.5 py-0.5 rounded-full ${colorBadge} uppercase">${p.estado}</span>
+                <span class="text-[12px] font-black px-2.5 py-0.5 rounded-full ${colorBadge} uppercase">${p.estado}</span>
                 <span class="text-xs text-stone-400"><i class="fa-regular fa-clock"></i> ${mins} min</span>
               </div>
 
               <div class="p-3 text-xs border-b border-stone-800 bg-neutral-900/60">
                 <div class="font-black text-white uppercase text-sm">${p.modalidad} • ${p.cliente ? p.cliente.nombre : 'Cliente'}</div>
-                <div class="text-stone-300 text-[11px] mt-0.5">${p.cliente ? p.cliente.direccion : ''} ${p.cliente && p.cliente.barrio ? `(${p.cliente.barrio})` : ''}</div>
-                ${p.cliente && p.cliente.celular ? `<div class="text-[10px] text-stone-400 mt-0.5"><i class="fa-solid fa-phone text-yellow-400"></i> ${p.cliente.celular}</div>` : ''}
+                <div class="text-stone-300 text-[13px] mt-0.5">${p.cliente ? p.cliente.direccion : ''} ${p.cliente && p.cliente.barrio ? `(${p.cliente.barrio})` : ''}</div>
+                ${p.cliente && p.cliente.celular ? `<div class="text-[12px] text-stone-400 mt-0.5"><i class="fa-solid fa-phone text-yellow-400"></i> ${p.cliente.celular}</div>` : ''}
               </div>
 
               <div class="p-3 space-y-3">
@@ -133,7 +133,7 @@
                     
                     ${it.extras && it.extras.length ? `
                       <div class="mt-1.5 p-2 bg-yellow-400/10 border-l-4 border-yellow-400 rounded-r-xl">
-                        <span class="text-[10px] font-black text-yellow-400 uppercase tracking-widest block mb-0.5">⭐ EXTRAS SOLICITADOS:</span>
+                        <span class="text-[12px] font-black text-yellow-400 uppercase tracking-widest block mb-0.5">⭐ EXTRAS SOLICITADOS:</span>
                         <div class="text-sm font-black text-stone-100 leading-snug">
                           ${it.extras.map(e => typeof e === 'object' ? e.nombre : e).join(' • ')}
                         </div>

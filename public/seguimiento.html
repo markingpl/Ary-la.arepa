@@ -33,7 +33,7 @@
       </div>
       <p class="text-xs text-stone-400 font-bold uppercase tracking-wider">Estado de tu orden</p>
       <h1 id="num-pedido" class="text-4xl font-black text-amber-400 tracking-wider">#---</h1>
-      <span id="badge-tipo" class="inline-block text-[10px] bg-stone-800 px-3 py-1 rounded-full uppercase font-black text-stone-300">Cargando...</span>
+      <span id="badge-tipo" class="inline-block text-[12px] bg-stone-800 px-3 py-1 rounded-full uppercase font-black text-stone-300">Cargando...</span>
     </div>
 
     <!-- Stepper de Estados -->
@@ -42,7 +42,7 @@
         <div class="w-8 h-8 rounded-full border border-current flex items-center justify-center font-bold text-xs step-circle">1</div>
         <div>
           <div class="font-bold text-sm text-white">Pedido recibido</div>
-          <div class="text-[10px]">Tu orden ya llegó a la cocina</div>
+          <div class="text-[12px]">Tu orden ya llegó a la cocina</div>
         </div>
       </div>
 
@@ -50,7 +50,7 @@
         <div class="w-8 h-8 rounded-full border border-current flex items-center justify-center font-bold text-xs step-circle">2</div>
         <div>
           <div class="font-bold text-sm text-white">En preparación</div>
-          <div class="text-[10px]">Cocinando tus arepas al toque</div>
+          <div class="text-[12px]">Cocinando tus arepas al toque</div>
         </div>
       </div>
 
@@ -58,7 +58,7 @@
         <div class="w-8 h-8 rounded-full border border-current flex items-center justify-center font-bold text-xs step-circle">3</div>
         <div>
           <div class="font-bold text-sm text-white">Listo para entrega / mesa</div>
-          <div class="text-[10px]">Empacado o listo para servir</div>
+          <div class="text-[12px]">Empacado o listo para servir</div>
         </div>
       </div>
 
@@ -66,14 +66,14 @@
         <div class="w-8 h-8 rounded-full border border-current flex items-center justify-center font-bold text-xs step-circle">4</div>
         <div>
           <div class="font-bold text-sm text-white">Entregado</div>
-          <div class="text-[10px]">¡Buen provecho!</div>
+          <div class="text-[12px]">¡Buen provecho!</div>
         </div>
       </div>
     </div>
 
     <!-- Resumen -->
     <div class="space-y-2 text-xs bg-neutral-950 p-4 rounded-2xl border border-stone-800">
-      <div class="font-bold text-stone-400 uppercase text-[10px] tracking-wider">Detalle de la compra:</div>
+      <div class="font-bold text-stone-400 uppercase text-[12px] tracking-wider">Detalle de la compra:</div>
       <div id="lista-items" class="space-y-2 text-stone-300"></div>
       <div class="border-t border-stone-800 pt-2 flex justify-between font-black text-sm text-white">
         <span>Total de la orden:</span>
@@ -109,12 +109,12 @@
               <span class="text-yellow-400">$${(i.precio || 0).toLocaleString()}</span>
             </div>
             ${i.extras && i.extras.length ? `
-              <div class="text-[11px] text-stone-400 pl-2">
+              <div class="text-[13px] text-stone-400 pl-2">
                 + Extras: ${i.extras.map(e => typeof e === 'object' ? e.nombre : e).join(', ')}
               </div>
             ` : ''}
             ${i.notas ? `
-              <div class="text-[10px] text-amber-300/90 pl-2 italic">
+              <div class="text-[12px] text-amber-300/90 pl-2 italic">
                 Nota: ${i.notas}
               </div>
             ` : ''}
@@ -139,7 +139,7 @@
         document.getElementById('txt-motivo-cancelacion').innerText = p.motivoCancelacion || 'Insumos agotados o rechazado por cocina';
         iconoGeneral.className = 'inline-flex p-3 rounded-full bg-red-600/20 text-red-400 mb-1';
         iconoGeneral.innerHTML = '<i class="fa-solid fa-xmark text-2xl"></i>';
-        badge.className = 'inline-block text-[10px] bg-red-950 border border-red-700 px-3 py-1 rounded-full uppercase font-black text-red-400';
+        badge.className = 'inline-block text-[12px] bg-red-950 border border-red-700 px-3 py-1 rounded-full uppercase font-black text-red-400';
         badge.innerText = 'CANCELADO';
         return;
       }

@@ -242,16 +242,16 @@
       <img src="/img/mascota.png" onerror="cargarMascotaSegura(this)" class="w-10 h-10 object-contain drop-shadow">
       <div>
         <h2 class="text-sm font-black text-yellow-400 leading-none">ARY LA AREPA • CAJA POS</h2>
-        <span class="text-[10px] text-stone-400">Atención rápida y comandas</span>
+        <span class="text-[12px] text-stone-400">Atención rápida y comandas</span>
       </div>
     </div>
 
     <div class="flex items-center gap-3">
       <!-- Estado de conexión con la nube -->
-      <div id="indicador-sync" class="hidden text-[10px] font-bold px-2.5 py-1 rounded-full border border-stone-700 bg-neutral-800 text-stone-300 whitespace-nowrap" title="Sincronización con la nube"></div>
+      <div id="indicador-sync" class="hidden text-[12px] font-bold px-2.5 py-1 rounded-full border border-stone-700 bg-neutral-800 text-stone-300 whitespace-nowrap" title="Sincronización con la nube"></div>
 
       <div class="text-right text-xs hidden sm:block">
-        <span class="text-stone-400 text-[10px] block">Cajero en turno:</span>
+        <span class="text-stone-400 text-[12px] block">Cajero en turno:</span>
         <span id="lbl-cajero-nombre" class="font-bold text-yellow-300">--</span>
       </div>
 
@@ -297,12 +297,12 @@
     </section>
 
     <!-- COLUMNA DERECHA: TICKET Y DATOS DE LA ORDEN -->
-    <aside class="w-96 bg-neutral-900 flex flex-col gap-3 p-4 flex-shrink-0 min-h-0 overflow-hidden text-xs">
+    <aside class="w-96 bg-neutral-900 flex flex-col gap-3 p-4 flex-shrink-0 min-h-0 overflow-y-auto overscroll-contain text-xs">
 
       <div class="space-y-3 flex-shrink-0">
         <!-- Modalidad de Entrega -->
         <div>
-          <label class="block font-bold text-stone-400 mb-1 uppercase text-[10px]">Modalidad de Consumo:</label>
+          <label class="block font-bold text-stone-400 mb-1 uppercase text-[12px]">Modalidad de Consumo:</label>
           <div class="grid grid-cols-4 gap-1.5">
             <button onclick="setModalidadPOS('Mesa')" id="btn-mod-Mesa" class="py-2 rounded-xl font-bold bg-yellow-400 text-black text-center text-xs">Mesa</button>
             <button onclick="setModalidadPOS('Llevar')" id="btn-mod-Llevar" class="py-2 rounded-xl font-bold bg-neutral-800 border border-stone-700 text-stone-300 text-center text-xs">Llevar</button>
@@ -313,7 +313,7 @@
 
         <!-- Selector de Mesa / Dirección -->
         <div id="box-campo-destino" class="space-y-1">
-          <label id="lbl-campo-destino" class="block font-bold text-stone-400 text-[10px] uppercase">Número de Mesa:</label>
+          <label id="lbl-campo-destino" class="block font-bold text-stone-400 text-[12px] uppercase">Número de Mesa:</label>
           <select id="sel-mesa-pos" class="w-full bg-neutral-950 border border-stone-700 p-2.5 rounded-xl text-yellow-400 font-black"></select>
           <input type="text" id="input-direccion-pos" placeholder="Dirección exacta de entrega" class="w-full bg-neutral-950 border border-stone-700 p-2.5 rounded-xl text-white font-bold hidden">
         </div>
@@ -321,11 +321,11 @@
         <!-- Datos del Cliente -->
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block text-[10px] text-stone-400 font-bold uppercase">Cliente</label>
+            <label class="block text-[12px] text-stone-400 font-bold uppercase">Cliente</label>
             <input type="text" id="pos-cliente-nombre" placeholder="Nombre" class="w-full bg-neutral-950 border border-stone-700 p-2 rounded-xl text-white font-bold">
           </div>
           <div>
-            <label class="block text-[10px] text-stone-400 font-bold uppercase">Celular</label>
+            <label class="block text-[12px] text-stone-400 font-bold uppercase">Celular</label>
             <input type="tel" id="pos-cliente-tel" placeholder="321 000 0000" class="w-full bg-neutral-950 border border-stone-700 p-2 rounded-xl text-white">
           </div>
         </div>
@@ -334,7 +334,7 @@
 
       <!-- Lista de Items en la Comanda (ocupa el espacio libre y hace scroll) -->
       <div class="border-t border-stone-800 pt-2 flex-1 min-h-[7rem] flex flex-col">
-        <div class="flex justify-between items-center text-[10px] font-black uppercase text-stone-400 mb-1.5 flex-shrink-0">
+        <div class="flex justify-between items-center text-[12px] font-black uppercase text-stone-400 mb-1.5 flex-shrink-0">
           <span>Comanda Actual (<span id="pos-items-count">0</span>):</span>
           <button onclick="vaciarCarritoPOS()" class="text-red-400 hover:text-red-300 font-bold">Vaciar</button>
         </div>
@@ -345,7 +345,7 @@
       <div class="border-t border-stone-800 pt-3 space-y-2.5 flex-shrink-0">
         <!-- Nota general de la cuenta -->
         <div>
-          <label class="block text-[10px] text-stone-400 font-bold uppercase mb-1">Nota general de la cuenta:</label>
+          <label class="block text-[12px] text-stone-400 font-bold uppercase mb-1">Nota general de la cuenta:</label>
           <textarea id="pos-nota-general" rows="2" placeholder="Ej: todo para llevar en una sola bolsa, cliente paga con $50.000..." class="w-full bg-neutral-950 border border-stone-700 p-2 rounded-xl text-white resize-none"></textarea>
         </div>
 
@@ -358,7 +358,7 @@
         </div>
 
         <!-- Método de Pago -->
-        <div class="grid grid-cols-4 gap-1.5 text-[11px] font-bold">
+        <div class="grid grid-cols-4 gap-1.5 text-[13px] font-bold">
           <button onclick="setMetodoPagoPOS('Efectivo')" id="btn-pago-Efectivo" class="py-2 rounded-xl bg-yellow-400 text-black text-center">Efectivo</button>
           <button onclick="setMetodoPagoPOS('Nequi / Bre-B')" id="btn-pago-Nequi" class="py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center">Nequi/QR</button>
           <button onclick="setMetodoPagoPOS('Pauta')" id="btn-pago-Pauta" class="py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center">Pauta ($0)</button>
@@ -366,7 +366,7 @@
         </div>
 
         <!-- Efectivo: con cuánto paga y cuánto se devuelve -->
-        <div id="box-efectivo-pos" class="bg-neutral-950 border border-stone-800 rounded-xl p-2 space-y-1.5 text-[11px]">
+        <div id="box-efectivo-pos" class="bg-neutral-950 border border-stone-800 rounded-xl p-2 space-y-1.5 text-[13px]">
           <div class="flex items-center gap-2">
             <label for="pos-paga-con" class="text-stone-400 font-bold whitespace-nowrap">Paga con:</label>
             <input id="pos-paga-con" type="text" inputmode="numeric" autocomplete="off" oninput="formatearCampoPesos(this); actualizarCambioPOS()" placeholder="$0" class="flex-1 min-w-0 bg-neutral-900 border border-stone-700 px-2 py-1.5 rounded-lg text-white font-bold text-right">
@@ -376,7 +376,7 @@
         </div>
 
         <!-- Cuenta dividida: resumen -->
-        <div id="box-dividido-pos" class="hidden bg-neutral-950 border border-yellow-700/60 rounded-xl p-2 text-[11px] space-y-1">
+        <div id="box-dividido-pos" class="hidden bg-neutral-950 border border-yellow-700/60 rounded-xl p-2 text-[13px] space-y-1">
           <div class="flex justify-between items-center">
             <span class="font-black text-yellow-400">Cuenta dividida</span>
             <button onclick="abrirDividirPOS()" class="text-yellow-400 hover:text-yellow-300 font-bold underline">Editar</button>
@@ -408,13 +408,13 @@
       <img src="/img/mascota.png" onerror="cargarMascotaSegura(this)" alt="Mascota Ary" class="w-16 h-16 mx-auto object-contain my-1">
       
       <!-- 3. INFORMACIÓN DEL LOCAL -->
-      <p class="font-bold text-[11px]">De Popayán para el mundo</p>
-      <p class="text-[10px]">Cra 7 #10N-22 B, Prados del Norte en WokHouse</p>
-      <p class="text-[10px]">NIT: 1061789456-1 • Tel: 321 5035691</p>
+      <p class="font-bold text-[13px]">De Popayán para el mundo</p>
+      <p class="text-[12px]">Cra 7 #10N-22 B, Prados del Norte en WokHouse</p>
+      <p class="text-[12px]">NIT: 1061789456-1 • Tel: 321 5035691</p>
     </div>
 
     <!-- DATOS DE LA COMANDA -->
-    <div class="py-2 border-b border-dashed border-black text-[11px] space-y-0.5">
+    <div class="py-2 border-b border-dashed border-black text-[13px] space-y-0.5">
       <div class="flex justify-between font-black text-sm">
         <span>ORDEN: <span id="ticket-num">#000</span></span>
         <span id="ticket-modalidad">MESA</span>
@@ -430,7 +430,7 @@
     <div class="py-2 border-b border-dashed border-black space-y-1.5" id="ticket-items"></div>
 
     <!-- TOTALES -->
-    <div class="py-2 border-b border-dashed border-black space-y-1 text-[11px]">
+    <div class="py-2 border-b border-dashed border-black space-y-1 text-[13px]">
       <div class="flex justify-between">
         <span>Subtotal:</span>
         <span id="ticket-subtotal">$0</span>
@@ -439,19 +439,19 @@
         <span>TOTAL PAGADO:</span>
         <span id="ticket-total">$0</span>
       </div>
-      <div class="text-[10px] pt-0.5">
+      <div class="text-[12px] pt-0.5">
         MÉTODO DE PAGO: <span id="ticket-metodo" class="font-bold uppercase">EFECTIVO</span>
       </div>
-      <div id="ticket-pagos-detalle" class="text-[10px] space-y-0.5"></div>
+      <div id="ticket-pagos-detalle" class="text-[12px] space-y-0.5"></div>
     </div>
 
     <!-- NOTA GENERAL -->
-    <div id="ticket-box-nota" class="py-2 border-b border-dashed border-black text-[11px]">
+    <div id="ticket-box-nota" class="py-2 border-b border-dashed border-black text-[13px]">
       <span class="font-black">NOTA:</span> <span id="ticket-nota-general"></span>
     </div>
 
     <!-- PIE DE TICKET -->
-    <div class="text-center pt-3 text-[10px] space-y-0.5">
+    <div class="text-center pt-3 text-[12px] space-y-0.5">
       <p class="font-black">¡GRACIAS POR TU VISITA!</p>
       <p>Bañadas en queso fundido calientito</p>
     </div>
@@ -495,8 +495,13 @@
       const el = document.getElementById('indicador-sync');
       try {
         const e = await (await fetch('/api/sync/estado')).json();
-        if (!e.configurado) { el.classList.add('hidden'); return; }
         el.classList.remove('hidden');
+        if (!e.configurado) {
+          // Sin clave de la nube: este equipo no recibe lo hecho en línea ni sube sus ventas
+          el.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-400"></i> Sin conexión a la nube';
+          el.title = 'Este equipo no está conectado a la nube: no recibe los cambios hechos en línea ni sube sus ventas. Configúralo en Admin → Nube & Sincronización.';
+          return;
+        }
         if (e.enLinea && e.pendientes === 0) {
           el.innerHTML = '<i class="fa-solid fa-cloud text-green-400"></i> En línea';
         } else if (e.enLinea) {
@@ -722,7 +727,7 @@
           ` : ''}
           <div>
             <h4 class="font-bold text-xs text-white line-clamp-1">${it.nombre}</h4>
-            ${it.desc ? `<p class="text-[10px] text-stone-400 line-clamp-2 mt-0.5">${it.desc}</p>` : ''}
+            ${it.desc ? `<p class="text-[12px] text-stone-400 line-clamp-2 mt-0.5">${it.desc}</p>` : ''}
           </div>
           <div class="mt-2 text-right">
             <span class="text-xs font-black text-yellow-400">$${(it.precio || 0).toLocaleString()}</span>
@@ -800,7 +805,7 @@
       const box = document.getElementById('lista-carrito-pos');
 
       if (carritoPOS.length === 0) {
-        box.innerHTML = `<div class="text-stone-500 italic text-center py-6 text-[11px]">Orden vacía</div>`;
+        box.innerHTML = `<div class="text-stone-500 italic text-center py-6 text-[13px]">Orden vacía</div>`;
         calcularTotalesPOS();
         return;
       }
@@ -809,8 +814,8 @@
         <div class="bg-neutral-950 p-2 rounded-xl border border-stone-800 flex justify-between items-start text-xs">
           <div>
             <div class="font-bold text-white">${it.nombre}</div>
-            ${it.extras && it.extras.length ? `<div class="text-[10px] text-yellow-400">+ ${it.extras.map(e => e.nombre).join(', ')}</div>` : ''}
-            ${it.notas ? `<div class="text-[10px] text-stone-400 italic">* ${it.notas}</div>` : ''}
+            ${it.extras && it.extras.length ? `<div class="text-[12px] text-yellow-400">+ ${it.extras.map(e => e.nombre).join(', ')}</div>` : ''}
+            ${it.notas ? `<div class="text-[12px] text-stone-400 italic">* ${it.notas}</div>` : ''}
           </div>
           <div class="flex items-center gap-2">
             <span class="font-black text-yellow-400">$${(it.precio || 0).toLocaleString()}</span>
@@ -1215,9 +1220,9 @@
       const totalDia = validos.reduce((s, p) => s + (Number(p.total) || 0), 0);
       const cancelados = delDia.length - validos.length;
       document.getElementById('hist-pos-resumen').innerHTML = `
-        <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3"><div class="text-[10px] text-stone-400 uppercase font-bold">Ventas del día</div><div class="text-lg font-black text-green-400">$${totalDia.toLocaleString('es-CO')}</div></div>
-        <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3"><div class="text-[10px] text-stone-400 uppercase font-bold">Pedidos</div><div class="text-lg font-black text-white">${validos.length}</div></div>
-        <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3"><div class="text-[10px] text-stone-400 uppercase font-bold">Cancelados</div><div class="text-lg font-black text-red-400">${cancelados}</div></div>`;
+        <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3"><div class="text-[12px] text-stone-400 uppercase font-bold">Ventas del día</div><div class="text-lg font-black text-green-400">$${totalDia.toLocaleString('es-CO')}</div></div>
+        <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3"><div class="text-[12px] text-stone-400 uppercase font-bold">Pedidos</div><div class="text-lg font-black text-white">${validos.length}</div></div>
+        <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3"><div class="text-[12px] text-stone-400 uppercase font-bold">Cancelados</div><div class="text-lg font-black text-red-400">${cancelados}</div></div>`;
 
       const contenedor = document.getElementById('hist-pos-lista');
       if (!lista.length) {
@@ -1238,17 +1243,17 @@
               <div class="flex flex-wrap items-center gap-2">
                 <span class="font-black text-yellow-400 text-sm">${escHTML(p.numero)}</span>
                 <span class="text-stone-400">${escHTML(p.hora)}</span>
-                <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold ${color}">${escHTML(p.estado || 'PENDIENTE')}</span>
+                <span class="px-2 py-0.5 rounded-full border text-[12px] font-bold ${color}">${escHTML(p.estado || 'PENDIENTE')}</span>
                 <span class="text-stone-300 font-bold">${escHTML(p.modalidad)}</span>
               </div>
               <div class="text-stone-300 mt-1 truncate">${escHTML(c.nombre || 'Consumidor Final')}${c.celular ? ' · ' + escHTML(c.celular) : ''}</div>
-              <div class="text-stone-500 text-[11px] truncate">${items}</div>
-              ${cancelado && p.motivoCancelacion ? `<div class="text-red-400 text-[11px]">Motivo: ${escHTML(p.motivoCancelacion)}</div>` : ''}
+              <div class="text-stone-500 text-[13px] truncate">${items}</div>
+              ${cancelado && p.motivoCancelacion ? `<div class="text-red-400 text-[13px]">Motivo: ${escHTML(p.motivoCancelacion)}</div>` : ''}
             </div>
             <div class="text-right">
               <div class="font-black text-white text-sm ${cancelado ? 'line-through' : ''}">$${(Number(p.total) || 0).toLocaleString('es-CO')}</div>
-              <div class="text-stone-400 text-[10px]">${escHTML(p.metodoPago)}</div>
-              <button onclick="reimprimirPedidoPOS('${escHTML(p.id)}')" class="mt-1 bg-neutral-800 hover:bg-neutral-700 border border-stone-700 text-yellow-400 px-2.5 py-1 rounded-lg font-bold text-[11px]">
+              <div class="text-stone-400 text-[12px]">${escHTML(p.metodoPago)}</div>
+              <button onclick="reimprimirPedidoPOS('${escHTML(p.id)}')" class="mt-1 bg-neutral-800 hover:bg-neutral-700 border border-stone-700 text-yellow-400 px-2.5 py-1 rounded-lg font-bold text-[13px]">
                 <i class="fa-solid fa-print"></i> Reimprimir
               </button>
             </div>
@@ -1275,6 +1280,14 @@
     // Mantener el historial al día si está abierto
     socket.on('pedido-creado', () => { if (historialAbierto()) cargarHistorialPOS(); });
     socket.on('estado-actualizado', () => { if (historialAbierto()) cargarHistorialPOS(); });
+    // Menú o mesas cambiados desde otro equipo (ej. el admin en línea): recargar sin tocar la cuenta en curso
+    socket.on('config-actualizada', async ({ claves } = {}) => {
+      if (!DATA || !(claves || []).some(c => ['productos', 'extras', 'bebidas', 'info'].includes(c))) return;
+      try {
+        DATA = await (await fetch('/api/data-inicial')).json();
+        renderProductosPOS();
+      } catch (e) {}
+    });
 
     function imprimirTirillaTermica(p) {
       document.getElementById('ticket-num').innerText = p.numero;
@@ -1311,12 +1324,12 @@
             <span>$${(it.precio || 0).toLocaleString()}</span>
           </div>
           ${it.extras && it.extras.length ? `
-            <div class="text-[10px] pl-2 text-stone-800">
+            <div class="text-[12px] pl-2 text-stone-800">
               + Extras: ${it.extras.map(e => typeof e === 'object' ? e.nombre : e).join(', ')}
             </div>
           ` : ''}
           ${it.notas ? `
-            <div class="text-[10px] pl-2 italic text-stone-700">
+            <div class="text-[12px] pl-2 italic text-stone-700">
               * Nota: ${it.notas}
             </div>
           ` : ''}

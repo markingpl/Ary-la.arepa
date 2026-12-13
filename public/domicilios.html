@@ -18,7 +18,7 @@
       </div>
       <div>
         <h1 class="text-sm font-black text-yellow-400 leading-tight">DOMICILIOS POPAYÁN</h1>
-        <p class="text-[10px] text-stone-400">Ary la arepa • Envíos en calle</p>
+        <p class="text-[12px] text-stone-400">Ary la arepa • Envíos en calle</p>
       </div>
     </div>
     
@@ -46,11 +46,11 @@
   <div class="fixed bottom-0 left-0 right-0 bg-neutral-900/95 backdrop-blur border-t-2 border-yellow-500 p-3 z-30 shadow-2xl">
     <div class="max-w-md mx-auto flex justify-between items-center text-xs">
       <div>
-        <span class="text-[10px] text-stone-400 font-bold uppercase block">Efectivo a liquidar en caja:</span>
+        <span class="text-[12px] text-stone-400 font-bold uppercase block">Efectivo a liquidar en caja:</span>
         <span id="txt-liquidacion-efectivo" class="text-xl font-black text-green-400">$0</span>
       </div>
       <div class="text-right">
-        <span class="text-[10px] text-stone-400 font-bold block">Entregas completadas:</span>
+        <span class="text-[12px] text-stone-400 font-bold block">Entregas completadas:</span>
         <span id="txt-total-entregas-count" class="font-black text-yellow-400 text-sm">0 pedidos</span>
       </div>
     </div>
@@ -153,13 +153,13 @@
             <div class="flex justify-between items-start border-b border-stone-800 pb-2.5">
               <div>
                 <span class="text-2xl font-black text-yellow-400">${p.numero}</span>
-                <div class="text-[11px] font-bold text-stone-200 mt-0.5">${cliente.nombre || 'Cliente'}</div>
+                <div class="text-[13px] font-bold text-stone-200 mt-0.5">${cliente.nombre || 'Cliente'}</div>
               </div>
               <div class="text-right">
-                <span class="text-[10px] font-black px-2.5 py-1 rounded-full uppercase ${p.estado === 'LISTO' ? 'bg-green-500 text-black animate-pulse' : 'bg-neutral-800 text-stone-300'}">
+                <span class="text-[12px] font-black px-2.5 py-1 rounded-full uppercase ${p.estado === 'LISTO' ? 'bg-green-500 text-black animate-pulse' : 'bg-neutral-800 text-stone-300'}">
                   ${p.estado}
                 </span>
-                <span class="text-[10px] text-stone-500 block mt-1">${p.hora || ''}</span>
+                <span class="text-[12px] text-stone-500 block mt-1">${p.hora || ''}</span>
               </div>
             </div>
 
@@ -169,7 +169,7 @@
                 <i class="fa-solid fa-location-dot text-red-500 text-sm"></i>
                 <span>${cliente.direccion || 'Sin dirección'}</span>
               </div>
-              <div class="text-[11px] text-yellow-400 font-semibold pl-5">
+              <div class="text-[13px] text-yellow-400 font-semibold pl-5">
                 Barrio: ${cliente.barrio || 'Popayán'}
               </div>
             </div>
@@ -183,7 +183,7 @@
                 $${(esEfectivo ? cobrarEfectivo : (p.total || 0)).toLocaleString()}
               </span>
             </div>
-            ${esEfectivo && cambio > 0 ? `<div class="text-[11px] font-bold text-amber-300 px-1">💰 Llevar cambio: $${cambio.toLocaleString()}</div>` : ''}
+            ${esEfectivo && cambio > 0 ? `<div class="text-[13px] font-bold text-amber-300 px-1">💰 Llevar cambio: $${cambio.toLocaleString()}</div>` : ''}
 
             <!-- Botones de Acción para el Repartidor -->
             <div class="grid grid-cols-3 gap-2 pt-1 text-xs font-bold">
@@ -203,7 +203,7 @@
                 <i class="fa-solid fa-circle-check text-sm"></i> Marcar como Entregado
               </button>
             ` : `
-              <div class="text-center py-1 text-[11px] font-bold text-stone-500">
+              <div class="text-center py-1 text-[13px] font-bold text-stone-500">
                 ✓ Entregado con éxito
               </div>
             `}

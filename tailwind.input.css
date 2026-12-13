@@ -1,3 +1,16 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Las tirillas impresas (venta y cierre de caja) conservan su tamaño original:
+   la letra más grande de la pantalla no debe cortar el texto en el papel de 80 mm. */
+.zona-impresion.text-xs, .zona-impresion .text-xs { font-size: 12px; line-height: 16px; }
+.zona-impresion .text-sm { font-size: 14px; line-height: 20px; }
+.zona-impresion .text-base { font-size: 16px; line-height: 24px; }
+.zona-impresion .text-lg { font-size: 18px; line-height: 28px; }
+.zona-impresion .text-xl { font-size: 20px; line-height: 28px; }
+.zona-impresion .text-2xl { font-size: 24px; line-height: 32px; }
+.zona-impresion .text-\[10px\] { font-size: 8px; }
+.zona-impresion .text-\[11px\] { font-size: 9px; }
+.zona-impresion .text-\[12px\] { font-size: 10px; }
+.zona-impresion .text-\[13px\] { font-size: 11px; }

@@ -25,9 +25,72 @@ const CLAVES_CONFIG = [
 
 const COLUMNAS_OPCIONALES = ['nota_general', 'editado', 'pagos'];
 
-function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActualizado, urlPorDefecto = '', log = console.log }) {
+// ---------- Combinar cambios de dos equipos (mezcla de 3 vías) ----------
+// base = última versión que este equipo y la nube tenían en común
+// local = cómo está aquí, remoto = cómo está en la nube.
+// Lo que cambió solo en un lado se conserva; si ambos cambiaron lo mismo, gana lo local.
+// Sin base (primera conexión) se unen las dos versiones y, en conflicto, gana la nube.
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const esObjeto = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const idDe = it => (esObjeto(it) ? (it.id ?? it.usuario ?? it.codigo ?? it.nombre ?? null) : null);
+const conIds = arr => Array.isArray(arr) && arr.length > 0 && arr.every(it => idDe(it) !== null);
+
+function mezclar(base, local, remoto) {
+  const hayBase = base !== undefined;
+  if (igual(local, remoto)) return local;
+  if (hayBase && igual(local, base)) return remoto;   // solo cambió la nube
+  if (hayBase && igual(remoto, base)) return local;   // solo cambió aquí
+
+  // Listas de elementos con identificador (cajeros, productos, gastos...)
+  if (Array.isArray(local) && Array.isArray(remoto) && (conIds(local) || local.length === 0) && (conIds(remoto) || remoto.length === 0)) {
+    const mapa = arr => new Map((arr || []).map(it => [String(idDe(it)), it]));
+    const B = hayBase && Array.isArray(base) && (conIds(base) || base.length === 0) ? mapa(base) : null;
+    const L = mapa(local), R = mapa(remoto);
+    const resultado = [];
+    const decidir = (id) => {
+      const b = B ? B.get(id) : undefined, l = L.get(id), r = R.get(id);
+      if (l !== undefined && r !== undefined) return mezclar(b, l, r);
+      if (l !== undefined) return (b !== undefined && igual(l, b)) ? undefined : l;  // borrado en la nube
+      if (r !== undefined) return (b !== undefined && igual(r, b)) ? undefined : r;  // borrado aquí
+      return undefined;
+    };
+    // Orden de la nube y luego lo nuevo de este equipo
+    for (const id of R.keys()) { const v = decidir(id); if (v !== undefined) resultado.push(v); }
+    for (const id of L.keys()) { if (!R.has(id)) { const v = decidir(id); if (v !== undefined) resultado.push(v); } }
+    return resultado;
+  }
+
+  // Objetos (info, configuración de puntos...): campo por campo
+  if (esObjeto(local) && esObjeto(remoto)) {
+    const b = esObjeto(base) ? base : undefined;
+    const resultado = {};
+    for (const k of new Set([...Object.keys(remoto), ...Object.keys(local)])) {
+      const bk = b ? b[k] : undefined;
+      if (!(k in local)) { if (!(b && k in b && igual(remoto[k], bk))) resultado[k] = remoto[k]; continue; }
+      if (!(k in remoto)) { if (!(b && k in b && igual(local[k], bk))) resultado[k] = local[k]; continue; }
+      resultado[k] = mezclar(b ? bk : undefined, local[k], remoto[k]);
+    }
+    return resultado;
+  }
+
+  return hayBase ? local : remoto;
+}
+
+function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActualizado, onConfigActualizada, urlPorDefecto = '', log = console.log }) {
   const ARCHIVO_COLA = path.join(dataDir, 'sync-pendiente.json');
   const ARCHIVO_CONFIG = path.join(dataDir, 'config.json');
+  const ARCHIVO_BASE = path.join(dataDir, 'sync-base.json');
+
+  // Última versión de cada clave que este equipo y la nube tenían en común
+  let bases = {};
+  try {
+    if (fs.existsSync(ARCHIVO_BASE)) bases = JSON.parse(fs.readFileSync(ARCHIVO_BASE, 'utf8')) || {};
+  } catch (e) { log('⚠️ No se pudo leer sync-base.json:', e.message); }
+  function guardarBases() {
+    try { fs.writeFileSync(ARCHIVO_BASE, JSON.stringify(bases)); }
+    catch (e) { log('⚠️ No se pudo guardar sync-base.json:', e.message); }
+  }
+  const copia = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
   // ---------- Estado persistente ----------
   let cola = { pedidos: [], config: [], ultimaSyncOk: null, primeraSyncHecha: false, columnasNoDisponibles: [] };
@@ -176,14 +239,20 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
   // ---------- Pasos de la sincronización ----------
   async function subirConfig() {
     const DB = getDB();
+    let basesCambiaron = false;
     for (const clave of [...cola.config]) {
       if (DB[clave] === undefined) { cola.config = cola.config.filter(c => c !== clave); continue; }
+      const datos = copia(DB[clave]);
       await llamar('POST', 'configuracion?on_conflict=clave', [{
-        clave, datos: DB[clave], updated_at: new Date().toISOString()
+        clave, datos, updated_at: new Date().toISOString()
       }], 'resolution=merge-duplicates,return=minimal');
-      cola.config = cola.config.filter(c => c !== clave);
+      bases[clave] = datos; // ahora la nube y este equipo tienen lo mismo
+      basesCambiaron = true;
+      // Si cambió de nuevo mientras se subía, queda pendiente para la próxima vuelta
+      if (igual(DB[clave], datos)) cola.config = cola.config.filter(c => c !== clave);
       guardarCola();
     }
+    if (basesCambiaron) guardarBases();
   }
 
   async function subirPedidos() {
@@ -214,16 +283,33 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
     const filas = await llamar('GET', 'configuracion?select=clave,datos,updated_at');
     if (!Array.isArray(filas)) return false;
     const DB = getDB();
-    let cambio = false;
+    const cambiadas = [];
     filas.forEach(f => {
       if (!f || !CLAVES_CONFIG.includes(f.clave) || f.datos == null) return;
-      if (cola.config.includes(f.clave)) return; // hay cambios locales sin subir: gana lo local
-      if (JSON.stringify(DB[f.clave]) !== JSON.stringify(f.datos)) {
-        DB[f.clave] = f.datos;
-        cambio = true;
+      const clave = f.clave;
+      if (cola.config.includes(clave)) {
+        // Hay cambios aquí sin subir. Si la nube también cambió desde la última vez,
+        // se combinan los dos (no se pierden los cajeros ni productos creados en línea).
+        if (bases[clave] !== undefined && igual(bases[clave], f.datos)) return; // la nube no cambió
+        const combinado = mezclar(bases[clave], DB[clave], f.datos);
+        bases[clave] = copia(f.datos);
+        if (!igual(DB[clave], combinado)) { DB[clave] = combinado; cambiadas.push(clave); }
+        if (igual(combinado, f.datos)) cola.config = cola.config.filter(c => c !== clave); // ya quedó igual a la nube
+        return;
+      }
+      bases[clave] = copia(f.datos);
+      if (!igual(DB[clave], f.datos)) {
+        DB[clave] = f.datos;
+        cambiadas.push(clave);
       }
     });
-    return cambio;
+    guardarBases();
+    guardarCola();
+    if (cambiadas.length) {
+      log(`☁️ Cambios recibidos de la nube: ${cambiadas.join(', ')}`);
+      onConfigActualizada && onConfigActualizada(cambiadas);
+    }
+    return cambiadas.length > 0;
   }
 
   async function bajarPedidos(completo) {
@@ -283,10 +369,14 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
     try {
       let cambioLocal = false;
 
+      // 1. Primero se baja la configuración de la nube y se combina con los
+      //    cambios de aquí; luego se sube el resultado. Así lo hecho en línea
+      //    (cajeros, productos...) no se pierde al subir los cambios de este equipo.
+      cambioLocal = (await bajarConfig()) || cambioLocal;
+      if (cambioLocal) guardarLocal();
+
       if (!cola.primeraSyncHecha) {
-        // Primera conexión: se descarga la configuración de la nube y se suben
-        // todos los pedidos locales (la unión de ambos, sin borrar nada).
-        cambioLocal = (await bajarConfig()) || cambioLocal;
+        // Primera conexión: se suben todos los pedidos locales (la unión de ambos, sin borrar nada)
         getDB().pedidos.forEach(p => { if (!cola.pedidos.includes(p.id)) cola.pedidos.push(p.id); });
         cola.primeraSyncHecha = true;
         guardarCola();
@@ -294,7 +384,6 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
 
       await subirConfig();
       await subirPedidos();
-      cambioLocal = (await bajarConfig()) || cambioLocal;
       cambioLocal = (await bajarPedidos(!historialCompleto)) || cambioLocal;
       historialCompleto = true;
       if (cambioLocal) guardarLocal();
@@ -352,7 +441,16 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
     return obtenerEstado();
   }
 
-  return { marcarPedido, marcarConfig, iniciar, ciclo, obtenerEstado, configurar, configurado };
+  // Después de restaurar una copia completa: todo queda pendiente de subir
+  function marcarTodo() {
+    CLAVES_CONFIG.forEach(c => { if (!cola.config.includes(c)) cola.config.push(c); });
+    (getDB().pedidos || []).forEach(p => { if (p && p.id && !cola.pedidos.includes(p.id)) cola.pedidos.push(p.id); });
+    guardarCola();
+    programar();
+  }
+
+  return { marcarPedido, marcarConfig, marcarTodo, iniciar, ciclo, obtenerEstado, configurar, configurado };
 }
 
 module.exports = crearSync;
+module.exports.mezclar = mezclar;

@@ -286,7 +286,9 @@ const sync = crearSync({
   guardarLocal: guardarArchivoLocal,
   // Pedidos que llegan desde otro equipo (ej. menú web en la nube)
   onPedidoNuevo: (p) => io.emit('pedido-creado', p),
-  onPedidoActualizado: (p) => io.emit('estado-actualizado', { id: p.id, nuevoEstado: p.estado, pedido: p })
+  onPedidoActualizado: (p) => io.emit('estado-actualizado', { id: p.id, nuevoEstado: p.estado, pedido: p }),
+  // Menú, cajeros, etc. cambiados desde otro equipo: las pantallas abiertas se actualizan
+  onConfigActualizada: (claves) => io.emit('config-actualizada', { claves })
 });
 
 function obtenerMinutosDiaColombia() {
@@ -709,6 +711,7 @@ app.post('/api/admin/restore', (req, res) => {
 
     DB = { ...DB_DEFAULT, ...backupData };
     guardarDB();
+    sync.marcarTodo(); // subir a la nube lo restaurado
 
     console.log("✓ Base de datos restaurada completamente desde backup.");
     res.json({ ok: true, mensaje: 'Base de datos restaurada con éxito' });
