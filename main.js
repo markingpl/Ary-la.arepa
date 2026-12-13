@@ -1,5 +1,6 @@
 // main.js - Proceso principal de Electron (programa de escritorio)
 const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
+const { iniciarActualizador } = require('./actualizador');
 const path = require('path');
 const http = require('http');
 
@@ -45,6 +46,7 @@ if (!singleInstanceLock) {
   iniciado.catch(() => {});
 
   let mainWindow = null;
+  let actualizador = null;
 
   // Espera a que el servidor local responda antes de abrir la pantalla
   function esperarServidor(intentos = 120) {
@@ -92,6 +94,9 @@ if (!singleInstanceLock) {
       {
         label: 'Ayuda',
         submenu: [
+          { label: 'Buscar actualizaciones', click: () => actualizador && actualizador.buscarAhora() },
+          { label: `Versión ${app.getVersion()}`, enabled: false },
+          { type: 'separator' },
           { label: 'Carpeta de datos (data.json y copias)', click: () => shell.openPath(process.env.ARY_DATA_DIR || app.getPath('userData')) },
           { label: 'Herramientas de desarrollo', accelerator: 'CmdOrCtrl+Shift+I', click: () => mainWindow && mainWindow.webContents.toggleDevTools() }
         ]
@@ -132,6 +137,8 @@ if (!singleInstanceLock) {
       if (PUERTO !== 3000) mainWindow.setTitle(`Ary la arepa (puerto ${PUERTO})`);
       await esperarServidor();
       mainWindow.loadURL(`${BASE}/pos.html`);
+      // Actualizaciones automáticas desde GitHub (solo en el programa instalado)
+      if (!actualizador) actualizador = iniciarActualizador({ obtenerVentana: () => mainWindow, log: (...a) => console.log(...a) });
     } catch (e) {
       console.error('No arrancó el sistema:', e);
       const ocupado = e && e.code === 'EADDRINUSE';

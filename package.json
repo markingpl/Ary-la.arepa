@@ -1,6 +1,6 @@
 {
   "name": "ary-la-arepa",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Sistema de Gestión y POS para Ary la arepa",
   "main": "main.js",
   "scripts": {
@@ -8,13 +8,15 @@
     "app": "electron .",
     "css": "tailwindcss -i tailwind.input.css -o public/vendor/tailwind.css --minify",
     "predist": "npm run css",
-    "dist": "electron-builder --win"
+    "dist": "electron-builder --win --publish never",
+    "publicar": "node scripts/publicar.js"
   },
   "dependencies": {
     "@fontsource/caveat": "^5.3.1",
     "@fontsource/montserrat": "^5.3.1",
     "@fortawesome/fontawesome-free": "^6.7.2",
     "chart.js": "^4.6.3",
+    "electron-updater": "^6.1.8",
     "express": "^4.19.2",
     "qrcode": "^1.5.4",
     "socket.io": "^4.7.5",
@@ -37,6 +39,7 @@
     },
     "files": [
       "main.js",
+      "actualizador.js",
       "server.js",
       "bot.js",
       "sync.js",
@@ -65,6 +68,14 @@
       "shortcutName": "Ary la arepa",
       "deleteAppDataOnUninstall": false,
       "artifactName": "Ary-la-arepa-Setup-${version}.${ext}"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "markingpl",
+        "repo": "Ary-la.arepa",
+        "releaseType": "release"
+      }
+    ]
   }
 }
