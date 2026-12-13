@@ -98,6 +98,14 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
     if (fs.existsSync(ARCHIVO_COLA)) cola = { ...cola, ...JSON.parse(fs.readFileSync(ARCHIVO_COLA, 'utf8')) };
   } catch (e) { log('⚠️ No se pudo leer la cola de sincronización:', e.message); }
 
+  // Columnas que faltaban en la nube: al arrancar se vuelven a probar, por si ya
+  // se agregaron en Supabase. Los pedidos que usan esos datos se suben de nuevo;
+  // si la columna sigue faltando, se detecta otra vez y se sube sin ella.
+  const CAMPO_DE_COLUMNA = { nota_general: 'notaGeneral', editado: 'editado', pagos: 'pagos' };
+  const columnasPorRevisar = [...(cola.columnasNoDisponibles || [])];
+  cola.columnasNoDisponibles = [];
+  let pedidosColumnasMarcados = columnasPorRevisar.length === 0;
+
   let config = { supabaseUrl: '', supabaseKey: '' };
   try {
     if (fs.existsSync(ARCHIVO_CONFIG)) config = { ...config, ...JSON.parse(fs.readFileSync(ARCHIVO_CONFIG, 'utf8')) };
@@ -379,6 +387,15 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
         // Primera conexión: se suben todos los pedidos locales (la unión de ambos, sin borrar nada)
         getDB().pedidos.forEach(p => { if (!cola.pedidos.includes(p.id)) cola.pedidos.push(p.id); });
         cola.primeraSyncHecha = true;
+        guardarCola();
+      }
+
+      if (!pedidosColumnasMarcados) {
+        const campos = columnasPorRevisar.map(c => CAMPO_DE_COLUMNA[c]).filter(Boolean);
+        getDB().pedidos.forEach(p => {
+          if (p && p.id && campos.some(c => p[c] !== undefined && p[c] !== null && p[c] !== '') && !cola.pedidos.includes(p.id)) cola.pedidos.push(p.id);
+        });
+        pedidosColumnasMarcados = true;
         guardarCola();
       }
 

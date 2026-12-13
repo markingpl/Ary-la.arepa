@@ -2737,7 +2737,14 @@
       const avisoCol = document.getElementById('sync-aviso-columnas');
       if (e.columnasNoDisponibles && e.columnasNoDisponibles.length) {
         avisoCol.classList.remove('hidden');
-        avisoCol.innerText = `ℹ️ La tabla "pedidos" de Supabase no tiene las columnas: ${e.columnasNoDisponibles.join(', ')}. La nota general no se guarda en la nube hasta que se agreguen (tipo text / jsonb).`;
+        const queSePierde = { nota_general: 'la nota general de la cuenta', editado: 'la marca de pedido editado', pagos: 'el detalle de los pagos divididos' };
+        const tipos = { nota_general: 'text', editado: 'jsonb', pagos: 'jsonb' };
+        const cols = e.columnasNoDisponibles;
+        avisoCol.innerText = `ℹ️ La tabla "pedidos" de Supabase no tiene ${cols.length > 1 ? 'las columnas' : 'la columna'}: ${cols.join(', ')}. ` +
+          `Mientras tanto no se guarda en la nube ${cols.map(c => queSePierde[c] || c).join(', ')} (el resto del pedido sí se sincroniza). ` +
+          `Para agregarla, en Supabase → SQL Editor ejecuta: ` +
+          cols.map(c => `alter table pedidos add column if not exists ${c} ${tipos[c] || 'jsonb'};`).join(' ') +
+          ` Luego reinicia el programa.`;
       } else avisoCol.classList.add('hidden');
     }
 
