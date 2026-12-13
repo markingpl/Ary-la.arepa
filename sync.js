@@ -23,7 +23,13 @@ const CLAVES_CONFIG = [
   'historialTurnos'
 ];
 
-const COLUMNAS_OPCIONALES = ['nota_general', 'editado', 'pagos'];
+// Columnas sin las cuales se puede seguir sincronizando (si la tabla de la nube
+// no las tiene, el pedido se sube sin ellas y se avisa en el admin).
+// Solo id, numero, timestamp, items, total y estado son obligatorias.
+const COLUMNAS_OPCIONALES = [
+  'nota_general', 'editado', 'pagos', 'motivo_cancelacion', 'turno_id', 'origen',
+  'costo_envio', 'descuento', 'subtotal', 'metodo_pago', 'modalidad', 'cliente', 'fecha', 'hora'
+];
 
 // ---------- Combinar cambios de dos equipos (mezcla de 3 vías) ----------
 // base = última versión que este equipo y la nube tenían en común
@@ -101,7 +107,11 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
   // Columnas que faltaban en la nube: al arrancar se vuelven a probar, por si ya
   // se agregaron en Supabase. Los pedidos que usan esos datos se suben de nuevo;
   // si la columna sigue faltando, se detecta otra vez y se sube sin ella.
-  const CAMPO_DE_COLUMNA = { nota_general: 'notaGeneral', editado: 'editado', pagos: 'pagos' };
+  const CAMPO_DE_COLUMNA = {
+    nota_general: 'notaGeneral', editado: 'editado', pagos: 'pagos', motivo_cancelacion: 'motivoCancelacion',
+    turno_id: 'turnoId', origen: 'origen', costo_envio: 'costoEnvio', descuento: 'descuento', subtotal: 'subtotal',
+    metodo_pago: 'metodoPago', modalidad: 'modalidad', cliente: 'cliente', fecha: 'fecha', hora: 'hora'
+  };
   const columnasPorRevisar = [...(cola.columnasNoDisponibles || [])];
   cola.columnasNoDisponibles = [];
   let pedidosColumnasMarcados = columnasPorRevisar.length === 0;
@@ -240,8 +250,12 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
 
   // Si la tabla de la nube no tiene alguna columna nueva, se deja de enviar
   function columnaFaltante(err) {
-    if (err.codigo !== 'PGRST204' && !/column/i.test(err.message || '')) return null;
-    return COLUMNAS_OPCIONALES.find(c => (err.message || '').includes(c) && !cola.columnasNoDisponibles.includes(c)) || null;
+    const msg = err.message || '';
+    if (err.codigo !== 'PGRST204' && !/column/i.test(msg)) return null;
+    // Ej: "Could not find the 'motivo_cancelacion' column of 'pedidos' in the schema cache"
+    const m = msg.match(/'([a-z_]+)' column/i) || msg.match(/column "?([a-z_]+)"?/i);
+    const col = m ? m[1] : COLUMNAS_OPCIONALES.find(c => msg.includes(c));
+    return col && COLUMNAS_OPCIONALES.includes(col) && !cola.columnasNoDisponibles.includes(col) ? col : null;
   }
 
   // ---------- Pasos de la sincronización ----------

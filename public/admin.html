@@ -2737,8 +2737,17 @@
       const avisoCol = document.getElementById('sync-aviso-columnas');
       if (e.columnasNoDisponibles && e.columnasNoDisponibles.length) {
         avisoCol.classList.remove('hidden');
-        const queSePierde = { nota_general: 'la nota general de la cuenta', editado: 'la marca de pedido editado', pagos: 'el detalle de los pagos divididos' };
-        const tipos = { nota_general: 'text', editado: 'jsonb', pagos: 'jsonb' };
+        const queSePierde = {
+          nota_general: 'la nota general de la cuenta', editado: 'la marca de pedido editado', pagos: 'el detalle de los pagos divididos',
+          motivo_cancelacion: 'el motivo de cancelación', turno_id: 'el turno de caja', origen: 'el origen del pedido',
+          costo_envio: 'el costo de envío', descuento: 'el descuento', subtotal: 'el subtotal', metodo_pago: 'la forma de pago',
+          modalidad: 'la modalidad (mesa, domicilio...)', cliente: 'los datos del cliente', fecha: 'la fecha', hora: 'la hora'
+        };
+        const tipos = {
+          nota_general: 'text', editado: 'jsonb', pagos: 'jsonb', motivo_cancelacion: 'text', turno_id: 'text', origen: 'text',
+          costo_envio: 'numeric', descuento: 'numeric', subtotal: 'numeric', metodo_pago: 'text', modalidad: 'text',
+          cliente: 'jsonb', fecha: 'text', hora: 'text'
+        };
         const cols = e.columnasNoDisponibles;
         avisoCol.innerText = `ℹ️ La tabla "pedidos" de Supabase no tiene ${cols.length > 1 ? 'las columnas' : 'la columna'}: ${cols.join(', ')}. ` +
           `Mientras tanto no se guarda en la nube ${cols.map(c => queSePierde[c] || c).join(', ')} (el resto del pedido sí se sincroniza). ` +
