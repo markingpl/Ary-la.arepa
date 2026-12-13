@@ -374,7 +374,8 @@ function registrarPedidoEnSistema(pedidoData) {
   try {
     if (!Array.isArray(DB.clientesFrecuentes)) DB.clientesFrecuentes = [];
     if (!Array.isArray(DB.pedidos)) DB.pedidos = [];
-    if (!DB.contadorPedido) DB.contadorPedido = DB.pedidos.length;
+    // Los pedidos traídos de Nextar tienen su propia numeración (#NX...) y no cuentan
+    if (!DB.contadorPedido) DB.contadorPedido = DB.pedidos.reduce((m, p) => Math.max(m, numeroDePedido(p)), 0);
 
     DB.contadorPedido++;
     const now = new Date();
@@ -436,14 +437,19 @@ function registrarPedidoEnSistema(pedidoData) {
   }
 }
 
+// Ventas históricas traídas de Nextar: solo las piden el Admin y el historial
+// (no se mandan a cocina, domicilios ni al cargar el POS, para no ponerlos lentos)
+const esDeNextar = p => Boolean(p) && (p.origen === 'Nextar' || /^#NX/.test(String(p.numero || '')));
+const numeroDePedido = p => (esDeNextar(p) ? 0 : parseInt(String(p.numero || '').replace(/\D/g, '')) || 0);
+
 // ENDPOINTS GENERALES
 app.get('/api/data-inicial', (req, res) => {
   // No exponer claves ni el PIN al navegador
   const { usuarios, ...resto } = DB;
   const { pinAdmin, ...infoPublica } = DB.info || {};
-  res.json({ ...resto, info: infoPublica });
+  res.json({ ...resto, pedidos: (resto.pedidos || []).filter(p => !esDeNextar(p)), info: infoPublica });
 });
-app.get('/api/pedidos', (req, res) => res.json(DB.pedidos));
+app.get('/api/pedidos', (req, res) => res.json(req.query.historico ? DB.pedidos : DB.pedidos.filter(p => !esDeNextar(p))));
 
 app.get('/api/pedido/:id', (req, res) => {
   const p = DB.pedidos.find(x => x.id === req.params.id);
@@ -671,16 +677,21 @@ app.get('/api/admin/backup', (req, res) => {
   res.json(DB);
 });
 
-// IMPORTAR PEDIDOS RECUPERADOS: agrega pedidos sin borrar nada (los repetidos se saltan)
+// IMPORTAR PEDIDOS RECUPERADOS: agrega pedidos sin borrar nada (los repetidos se saltan).
+// También acepta cierres de caja (ej. los traídos de Nextar).
 app.post('/api/admin/importar-pedidos', (req, res) => {
-  const lista = req.body && Array.isArray(req.body.pedidos) ? req.body.pedidos : null;
-  if (!lista || lista.length === 0) return res.status(400).json({ ok: false, error: 'El archivo no tiene pedidos para importar' });
+  const lista = req.body && Array.isArray(req.body.pedidos) ? req.body.pedidos : [];
+  const cierres = req.body && Array.isArray(req.body.cierres) ? req.body.cierres : [];
+  if (lista.length === 0 && cierres.length === 0) return res.status(400).json({ ok: false, error: 'El archivo no tiene pedidos para importar' });
 
+  if (cierres.some(c => !c || !c.id || !Number.isFinite(Number(c.aperturaTs)))) return res.status(400).json({ ok: false, error: 'Hay un cierre de caja inválido en el archivo' });
   const agregados = [], repetidos = [];
+  const existentes = new Set(DB.pedidos.map(x => x.id));
   for (const p of lista) {
     const valido = p && p.id && p.numero && Array.isArray(p.items) && Number.isFinite(Number(p.total));
     if (!valido) return res.status(400).json({ ok: false, error: `Pedido inválido en el archivo: ${p && p.numero}` });
-    if (DB.pedidos.some(x => x.id === p.id)) { repetidos.push(p.numero); continue; }
+    if (existentes.has(p.id)) { repetidos.push(p.numero); continue; }
+    existentes.add(p.id);
     const nuevo = { ...p, total: Number(p.total), subtotal: Number(p.subtotal) || 0, timestamp: Number(p.timestamp) || Date.now() };
     DB.pedidos.push(nuevo);
     agregados.push(nuevo);
@@ -688,17 +699,30 @@ app.post('/api/admin/importar-pedidos', (req, res) => {
 
   if (agregados.length) {
     DB.pedidos.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
-    // Evitar que los pedidos nuevos repitan números de los recuperados
-    const maxNumero = DB.pedidos.reduce((m, p) => Math.max(m, parseInt(String(p.numero || '').replace(/\D/g, '')) || 0), 0);
+    // Evitar que los pedidos nuevos repitan números de los recuperados (los de Nextar tienen su propia numeración)
+    const maxNumero = DB.pedidos.reduce((m, p) => Math.max(m, numeroDePedido(p)), 0);
     DB.contadorPedido = Math.max(Number(DB.contadorPedido) || 0, maxNumero);
     guardarArchivoLocal();
-    agregados.forEach(p => sync.marcarPedido(p.id));
+    sync.marcarPedidos(agregados.map(p => p.id));
+  }
+
+  let cierresAgregados = 0;
+  if (cierres.length) {
+    if (!Array.isArray(DB.historialTurnos)) DB.historialTurnos = [];
+    const ids = new Set(DB.historialTurnos.map(c => c && c.id));
+    cierres.forEach(c => { if (!ids.has(c.id)) { DB.historialTurnos.push(c); ids.add(c.id); cierresAgregados++; } });
+    if (cierresAgregados) {
+      DB.historialTurnos.sort((a, b) => (Number(b.aperturaTs) || 0) - (Number(a.aperturaTs) || 0));
+      guardarDB('historialTurnos');
+    }
   }
   res.json({
     ok: true,
     agregados: agregados.length,
     repetidos: repetidos.length,
-    totalAgregado: agregados.reduce((a, p) => a + p.total, 0)
+    totalAgregado: agregados.filter(p => p.estado !== 'CANCELADO').reduce((a, p) => a + p.total, 0),
+    cierresAgregados,
+    cierresRepetidos: cierres.length - cierresAgregados
   });
 });
 

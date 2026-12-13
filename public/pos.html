@@ -1169,7 +1169,7 @@
 
     async function cargarHistorialPOS() {
       try {
-        const res = await fetch('/api/pedidos');
+        const res = await fetch('/api/pedidos?historico=1');
         pedidosHistorialPOS = await res.json();
       } catch (e) {
         document.getElementById('hist-pos-lista').innerHTML = '<div class="text-center text-red-400 p-6">No se pudo cargar el historial. Revisa la conexión.</div>';

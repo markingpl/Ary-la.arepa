@@ -151,6 +151,14 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
     programar();
   }
 
+  // Muchos pedidos de una vez (importaciones): una sola escritura de la cola
+  function marcarPedidos(ids) {
+    const ya = new Set(cola.pedidos);
+    (ids || []).forEach(id => { if (id && !ya.has(id)) { cola.pedidos.push(id); ya.add(id); } });
+    guardarCola();
+    programar();
+  }
+
   function marcarConfig(clave) {
     if (!CLAVES_CONFIG.includes(clave)) return;
     if (!cola.config.includes(clave)) cola.config.push(clave);
@@ -377,7 +385,8 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
     if (cambio) {
       DB.pedidos.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
       // Evitar números de pedido repetidos con los que llegaron de la nube
-      const maxNumero = DB.pedidos.reduce((m, p) => Math.max(m, parseInt(String(p.numero || '').replace(/\D/g, '')) || 0), 0);
+      // Los pedidos traídos de Nextar (#NX...) tienen su propia numeración y no cuentan
+      const maxNumero = DB.pedidos.reduce((m, p) => (p.origen === 'Nextar' || /^#NX/.test(String(p.numero || ''))) ? m : Math.max(m, parseInt(String(p.numero || '').replace(/\D/g, '')) || 0), 0);
       DB.contadorPedido = Math.max(Number(DB.contadorPedido) || 0, maxNumero);
     }
     return cambio;
@@ -480,7 +489,7 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
     programar();
   }
 
-  return { marcarPedido, marcarConfig, marcarTodo, iniciar, ciclo, obtenerEstado, configurar, configurado };
+  return { marcarPedido, marcarPedidos, marcarConfig, marcarTodo, iniciar, ciclo, obtenerEstado, configurar, configurado };
 }
 
 module.exports = crearSync;

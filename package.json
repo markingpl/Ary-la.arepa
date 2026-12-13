@@ -1,6 +1,6 @@
 {
   "name": "ary-la-arepa",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Sistema de Gestión y POS para Ary la arepa",
   "main": "main.js",
   "scripts": {

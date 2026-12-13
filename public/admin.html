@@ -676,7 +676,7 @@
               </div>
               <div>
                 <h3 class="font-black text-white text-sm">Importar Pedidos Recuperados</h3>
-                <p class="text-xs text-stone-400">Agrega pedidos desde un archivo de recuperación <b>sin borrar</b> nada de lo que ya existe. Los pedidos que ya estén se saltan. Acepta respaldos de dispositivo (.json) y los registros (logs) de Render copiados en un archivo .txt.</p>
+                <p class="text-xs text-stone-400">Agrega pedidos desde un archivo de recuperación <b>sin borrar</b> nada de lo que ya existe. Los pedidos que ya estén se saltan. Acepta respaldos de dispositivo (.json), los registros (logs) de Render copiados en un archivo .txt y el archivo de ventas y cierres de caja convertido de Nextar.</p>
               </div>
             </div>
             <div class="flex flex-col md:flex-row gap-2">
@@ -1335,7 +1335,7 @@
     // HISTORIAL DE PEDIDOS CON TEXTO COMPLETO
     // ==========================================
     async function cargarYRenderizarHistorial() {
-      const res = await fetch('/api/pedidos');
+      const res = await fetch('/api/pedidos?historico=1');
       todosLosPedidos = await res.json();
       filtrarHistorialPedidos();
     }
@@ -1365,7 +1365,7 @@
         validos.forEach(p => desglosePagos(p).forEach(({ metodo, monto }) => {
           metodo = metodo || '';
           if (metodo.includes('Pauta')) return;
-          if (metodo.includes('Nequi') || metodo.includes('Bre-B') || metodo.includes('Transferencia')) m.digital += Number(monto) || 0;
+          if (esPagoDigital(metodo)) m.digital += Number(monto) || 0;
           else if (metodo === 'Rappi') m.rappi += Number(monto) || 0;
           else m.efectivo += Number(monto) || 0;
         }));
@@ -1387,7 +1387,10 @@
         return;
       }
 
-      contenedor.innerHTML = filtrados.map(p => {
+      // Con miles de pedidos (ej. el historial de Nextar) se muestran por partes
+      const visibles = filtrados.slice(0, limiteHistorial);
+      const faltan = filtrados.length - visibles.length;
+      contenedor.innerHTML = visibles.map(p => {
         const esCancelado = (p.estado === 'CANCELADO');
         let badgeColor = esCancelado 
           ? 'bg-red-950 text-red-400 border border-red-700' 
@@ -1485,8 +1488,13 @@
 
           </div>
         `;
-      }).join('');
+      }).join('') + (faltan > 0 ? `
+        <div class="text-center py-4">
+          <div class="text-xs text-stone-500 mb-2">Mostrando ${visibles.length} de ${filtrados.length} pedidos. Elige un día o busca para ver uno en particular.</div>
+          <button onclick="limiteHistorial += 200; filtrarHistorialPedidos()" class="bg-neutral-800 hover:bg-neutral-700 border border-stone-700 text-yellow-400 px-5 py-2 rounded-xl font-black text-xs uppercase">Ver 200 más</button>
+        </div>` : '');
     }
+    let limiteHistorial = 200;
 
     function verComandaTextoModal(id) {
       const p = todosLosPedidos.find(x => x.id === id);
@@ -1657,10 +1665,13 @@
     // DASHBOARD & MÉTRICAS
     // ==========================================
     async function cargarReportesEstadisticas() {
-      const res = await fetch('/api/pedidos');
+      const res = await fetch('/api/pedidos?historico=1');
       todosLosPedidos = await res.json();
       aplicarFiltroPeriodo();
     }
+
+    // Nequi, Bre-B, transferencias, QR y tarjetas cuentan como pago digital
+    const esPagoDigital = metodo => /nequi|bre-b|transfer|\bqr\b|daviplata|tarjeta/i.test(metodo || '');
 
     // Pagos divididos: "Dividido: Efectivo $20.000 + Nequi / Bre-B $15.000" o la lista p.pagos
     function desglosePagos(p) {
@@ -1860,6 +1871,15 @@
             ${dato('Pedidos', c.totalPedidos || 0)}
             ${dato('Efectivo esperado', fmtDinero(c.totalEnCajaEsperado ?? c.totalCajaEsperado), 'text-green-400')}
           </div>
+          ${c.nextar ? `<div class="mt-3 pt-3 border-t border-stone-800 text-xs text-stone-400 flex flex-wrap gap-x-4 gap-y-1">
+            <span class="text-sky-400 font-bold"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Importado de Nextar (caja ${c.nextar.caja})</span>
+            ${c.nextar.cerradoPor ? `<span>Cerró: <b class="text-white">${escHtml(c.nextar.cerradoPor)}</b>${c.nextar.fechaCierre && c.nextar.fechaCierre !== c.fecha ? ' el ' + escHtml(c.nextar.fechaCierre) : ''}</span>` : ''}
+            <span>Saldo final contado: <b class="text-white">${fmtDinero(c.nextar.efectivoContado)}</b></span>
+            <span>Diferencia: <b class="${c.nextar.diferencia < 0 ? 'text-red-400' : 'text-white'}">${fmtDinero(c.nextar.diferencia)}</b></span>
+            ${c.nextar.retiros ? `<span>Retiros: <b class="text-white">${fmtDinero(c.nextar.retiros)}</b></span>` : ''}
+            ${c.nextar.ingresos ? `<span>Ingresos: <b class="text-white">${fmtDinero(c.nextar.ingresos)}</b></span>` : ''}
+            ${c.nextar.cancelaciones ? `<span>Cancelado: <b class="text-white">${fmtDinero(c.nextar.cancelaciones)}</b></span>` : ''}
+          </div>` : ''}
         </div>`).join('')}</div>`;
     }
 
@@ -1909,7 +1929,7 @@
         }
 
         (p.items || []).forEach(it => {
-          const esBebida = (DB_LOCAL.bebidas || []).some(b => b.nombre.toLowerCase() === (it.nombre || '').toLowerCase());
+          const esBebida = it.desc === 'Bebida' || (DB_LOCAL.bebidas || []).some(b => b.nombre.toLowerCase() === (it.nombre || '').toLowerCase());
           if (esBebida) {
             conteoBebidas[it.nombre] = (conteoBebidas[it.nombre] || 0) + 1;
           } else if (esArepa(it)) {
@@ -2064,7 +2084,7 @@
       pedidosFiltrados.forEach(p => desglosePagos(p).forEach(({ metodo, monto }) => {
         metodo = metodo || '';
         if (metodo.includes('Pauta')) { cantPauta++; return; }
-        if (metodo.includes('Nequi') || metodo.includes('Bre-B') || metodo.includes('Transferencia')) { cantNequi++; montos['Nequi / Bre-B'] += Number(monto) || 0; }
+        if (esPagoDigital(metodo)) { cantNequi++; montos['Nequi / Bre-B'] += Number(monto) || 0; }
         else if (metodo === 'Rappi') { cantRappi++; montos['Rappi'] += Number(monto) || 0; }
         else { cantEfectivo++; montos['Efectivo'] += Number(monto) || 0; }
       }));
@@ -2678,7 +2698,7 @@
       const reader = new FileReader();
       reader.onload = async (e) => {
         const texto = String(e.target.result || '');
-        let pedidos = [];
+        let pedidos = [], cierres = [];
         if (texto.includes('RESPALDO_PEDIDO ')) {
           // Registros (logs) del servidor: se toma la última versión de cada pedido
           const porId = {};
@@ -2692,20 +2712,28 @@
           let datos;
           try { datos = JSON.parse(texto); } catch (err) { return alert('El archivo no es válido.'); }
           pedidos = Array.isArray(datos) ? datos : (datos.pedidos || []);
+          cierres = Array.isArray(datos.cierres) ? datos.cierres : [];
         }
-        if (!pedidos.length) return alert('El archivo no tiene pedidos.');
-        const total = pedidos.reduce((a, p) => a + (Number(p.total) || 0), 0);
-        const fechas = [...new Set(pedidos.map(p => p.fecha).filter(Boolean))].join(', ');
-        if (!confirm(`Se van a agregar ${pedidos.length} pedidos (${fechas || 'sin fecha'}) por un total de $${total.toLocaleString('es-CO')}.\n\nNo se borra ningún pedido existente. ¿Continuar?`)) return;
+        if (!pedidos.length && !cierres.length) return alert('El archivo no tiene pedidos.');
+        const total = pedidos.filter(p => p.estado !== 'CANCELADO').reduce((a, p) => a + (Number(p.total) || 0), 0);
+        const fechas = [...new Set(pedidos.map(p => p.fecha).filter(Boolean))];
+        const marcas = pedidos.map(p => Number(p.timestamp)).filter(Boolean);
+        const rango = fechas.length > 6 && marcas.length
+          ? `del ${new Date(Math.min(...marcas)).toLocaleDateString('es-CO')} al ${new Date(Math.max(...marcas)).toLocaleDateString('es-CO')}`
+          : (fechas.join(', ') || 'sin fecha');
+        if (!confirm(`Se van a agregar ${pedidos.length} pedidos (${rango}) por un total de ${total.toLocaleString('es-CO')}` +
+          (cierres.length ? ` y ${cierres.length} cierres de caja` : '') +
+          `.\n\nNo se borra ningún pedido existente. ¿Continuar?`)) return;
 
         const res = await fetch('/api/admin/importar-pedidos', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pedidos })
+          body: JSON.stringify({ pedidos, cierres })
         });
         const r = await res.json();
         if (!r.ok) return alert(r.error || 'No se pudo importar.');
-        alert(`✓ ${r.agregados} pedidos importados por $${(r.totalAgregado || 0).toLocaleString('es-CO')}.` +
+        alert(`✓ ${r.agregados} pedidos importados por ${(r.totalAgregado || 0).toLocaleString('es-CO')}.` +
           (r.repetidos ? `\n${r.repetidos} ya existían y se saltaron.` : '') +
+          (cierres.length ? `\n✓ ${r.cierresAgregados || 0} cierres de caja importados${r.cierresRepetidos ? ` (${r.cierresRepetidos} ya existían)` : ''}.` : '') +
           `\n\nYa aparecen en Historial de Pedidos y en Ventas & Métricas.`);
         await cargarDatosBase();
       };
