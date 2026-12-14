@@ -298,6 +298,14 @@
 
     <!-- COLUMNA DERECHA: TICKET Y DATOS DE LA ORDEN -->
     <aside class="w-96 bg-neutral-900 flex flex-col gap-3 p-4 flex-shrink-0 min-h-0 overflow-y-auto overscroll-contain text-xs">
+      <!-- Modo edición de un pedido ya hecho -->
+      <div id="box-editando-pos" class="hidden flex-shrink-0 bg-sky-950/70 border-2 border-sky-500 rounded-2xl p-3 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-black text-sky-300 text-sm"><i class="fa-solid fa-pen-to-square"></i> Editando pedido <span id="lbl-editando-numero"></span></span>
+          <button onclick="cancelarEdicionPOS()" class="text-sky-200 hover:text-white font-bold underline">Cancelar</button>
+        </div>
+        <p class="text-sky-200/80 text-[12px] leading-snug">Quita o agrega productos y cambia la forma de pago. El tipo de pedido y los datos del cliente no se cambian aquí.</p>
+      </div>
 
       <div class="space-y-3 flex-shrink-0">
         <!-- Modalidad de Entrega -->
@@ -392,7 +400,7 @@
         <!-- Botón Despachar e Imprimir -->
         <button onclick="despacharOrdenPOS()" id="btn-cobrar-pos" class="w-full bg-green-500 hover:bg-green-400 text-black py-4 rounded-2xl font-black text-sm uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition">
           <i class="fa-solid fa-print"></i>
-          <span>Cobrar e Imprimir Comanda</span>
+          <span id="lbl-btn-cobrar">Cobrar e Imprimir Comanda</span>
         </button>
       </div>
 
@@ -1141,6 +1149,8 @@
         ...(pagaCon ? { pagaCon } : {})
       };
 
+      if (pedidoEnEdicionPOS) return guardarEdicionPOS(pagaCon);
+
       try {
         const res = await fetch('/api/pedidos', {
           method: 'POST',
@@ -1167,6 +1177,141 @@
         }
       } catch (err) {
         alert('Error despachando la orden.');
+      }
+    }
+
+    // ==========================================
+    // EDITAR UN PEDIDO YA HECHO
+    // ==========================================
+    // Se carga el pedido en la comanda: se cambian productos y forma de pago con los
+    // mismos botones de siempre, y "Cobrar" pasa a ser "Guardar cambios".
+    // Solo pedidos del turno abierto: los de turnos cerrados ya están en un cierre de caja
+    // (esos se corrigen desde el admin).
+    let pedidoEnEdicionPOS = null;
+
+    function puedeEditarPOS(p) {
+      return p && p.estado !== 'CANCELADO' && turnoActual && p.turnoId === turnoActual.id;
+    }
+
+    function desglosePedidoPOS(p) {
+      if (Array.isArray(p.pagos) && p.pagos.length > 1) return p.pagos;
+      const t = String(p.metodoPago || '');
+      if (t.startsWith('Dividido: ')) {
+        const partes = t.slice(10).split(' + ').map(x => { const m = x.match(/^(.*) \$([\d.,]+)$/); return m ? { metodo: m[1].trim(), monto: Number(m[2].replace(/[.,]/g, '')) || 0 } : null; });
+        if (partes.every(Boolean)) return partes;
+      }
+      return null;
+    }
+
+    function bloquearDatosPedidoPOS(bloquear) {
+      ['Mesa', 'Llevar', 'Domicilio', 'Rappi'].forEach(m => {
+        const b = document.getElementById(`btn-mod-${m}`);
+        b.disabled = bloquear;
+        b.classList.toggle('opacity-40', bloquear);
+      });
+      ['pos-cliente-nombre', 'pos-cliente-tel', 'input-direccion-pos', 'sel-mesa-pos'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = bloquear;
+      });
+      document.getElementById('box-editando-pos').classList.toggle('hidden', !bloquear);
+      document.getElementById('lbl-btn-cobrar').innerText = bloquear ? 'Guardar cambios' : 'Cobrar e Imprimir Comanda';
+    }
+
+    function limpiarComandaPOS() {
+      vaciarCarritoPOS();
+      document.getElementById('pos-cliente-nombre').value = '';
+      document.getElementById('pos-cliente-tel').value = '';
+      document.getElementById('input-direccion-pos').value = '';
+      document.getElementById('pos-nota-general').value = '';
+      document.getElementById('pos-paga-con').value = '';
+      setMetodoPagoPOS('Efectivo');
+    }
+
+    function editarPedidoPOS(id) {
+      const p = (pedidosHistorialPOS || []).find(x => x.id === id);
+      if (!puedeEditarPOS(p)) return alert('Este pedido no se puede editar desde la caja (está cancelado o es de un turno ya cerrado).');
+      if (!pedidoEnEdicionPOS && carritoPOS.length && !confirm('Hay una orden sin cobrar en la comanda. ¿Descartarla para editar el pedido ' + p.numero + '?')) return;
+
+      pedidoEnEdicionPOS = { id: p.id, numero: p.numero };
+      cerrarHistorialPOS();
+
+      // Productos
+      carritoPOS = (p.items || []).map(it => ({ ...it, extras: Array.isArray(it.extras) ? it.extras.map(e => (typeof e === 'object' ? { ...e } : { nombre: e, precio: 0 })) : [] }));
+
+      // Tipo de pedido y cliente (solo para mostrar)
+      const mod = String(p.modalidad || '');
+      const c = p.cliente || {};
+      if (mod.startsWith('Mesa')) {
+        setModalidadPOS('Mesa');
+        const sel = document.getElementById('sel-mesa-pos');
+        if (![...sel.options].some(o => o.value === mod)) sel.add(new Option(mod, mod));
+        sel.value = mod;
+      } else {
+        setModalidadPOS(mod === 'Domicilio' ? 'Domicilio' : mod === 'Rappi' ? 'Rappi' : 'Llevar');
+        document.getElementById('input-direccion-pos').value = c.direccion && c.direccion !== mod ? c.direccion : '';
+      }
+      document.getElementById('pos-cliente-nombre').value = c.nombre && c.nombre !== 'Consumidor Final' ? c.nombre : '';
+      document.getElementById('pos-cliente-tel').value = c.celular || '';
+      document.getElementById('pos-nota-general').value = p.notaGeneral || '';
+
+      // Forma de pago
+      const partes = desglosePedidoPOS(p);
+      const metodo = String(p.metodoPago || '');
+      document.getElementById('pos-paga-con').value = '';
+      if (mod === 'Rappi') {
+        // setModalidadPOS ya dejó "Rappi"
+      } else if (partes) {
+        pagosDivididos = partes.map(x => ({ metodo: x.metodo, monto: Number(x.monto) || 0, pagaCon: Number(x.pagaCon) || 0 }));
+        setMetodoPagoPOS('Dividido');
+      } else if (metodo.includes('Pauta')) {
+        setMetodoPagoPOS('Pauta');
+      } else if (/nequi|bre-b|qr|transfer/i.test(metodo)) {
+        setMetodoPagoPOS('Nequi / Bre-B');
+      } else {
+        setMetodoPagoPOS('Efectivo');
+        if (p.pagaCon) document.getElementById('pos-paga-con').value = Number(p.pagaCon).toLocaleString('es-CO');
+      }
+
+      document.getElementById('lbl-editando-numero').innerText = p.numero;
+      bloquearDatosPedidoPOS(true);
+      actualizarCarritoPOS();
+    }
+
+    function cancelarEdicionPOS() {
+      pedidoEnEdicionPOS = null;
+      bloquearDatosPedidoPOS(false);
+      limpiarComandaPOS();
+      setModalidadPOS('Mesa');
+    }
+
+    async function guardarEdicionPOS(pagaCon) {
+      const body = {
+        items: carritoPOS,
+        notaGeneral: document.getElementById('pos-nota-general').value.trim(),
+        editadoPor: usuarioActivo ? usuarioActivo.nombre : 'Caja'
+      };
+      if (metodoPagoActual === 'Dividido') body.pagos = pagosDivididos;
+      else { body.metodoPago = metodoPagoActual; body.pagaCon = pagaCon || 0; }
+
+      try {
+        const res = await fetch(`/api/pedidos/${encodeURIComponent(pedidoEnEdicionPOS.id)}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!data.ok) return alert(data.error || 'No se pudo guardar el cambio.');
+
+        const p = data.pedido;
+        const numero = pedidoEnEdicionPOS.numero;
+        pedidoEnEdicionPOS = null;
+        bloquearDatosPedidoPOS(false);
+        limpiarComandaPOS();
+        setModalidadPOS('Mesa');
+        if (confirm(`✓ Pedido ${numero} actualizado. Nuevo total: ${fmtPesos(p.total)}.\n\n¿Imprimir la tirilla actualizada?`)) {
+          pedidosHistorialPOS = [p, ...(pedidosHistorialPOS || []).filter(x => x.id !== p.id)];
+          reimprimirPedidoPOS(p.id);
+        }
+      } catch (e) {
+        alert('Error guardando el cambio. Revisa la conexión.');
       }
     }
 
@@ -1271,9 +1416,14 @@
             <div class="text-right">
               <div class="font-black text-white text-sm ${cancelado ? 'line-through' : ''}">$${(Number(p.total) || 0).toLocaleString('es-CO')}</div>
               <div class="text-stone-400 text-[12px]">${escHTML(p.metodoPago)}</div>
-              <button onclick="reimprimirPedidoPOS('${escHTML(p.id)}')" class="mt-1 bg-neutral-800 hover:bg-neutral-700 border border-stone-700 text-yellow-400 px-2.5 py-1 rounded-lg font-bold text-[13px]">
-                <i class="fa-solid fa-print"></i> Reimprimir
-              </button>
+              <div class="flex gap-1 justify-end mt-1">
+                ${puedeEditarPOS(p) ? `<button onclick="editarPedidoPOS('${escHTML(p.id)}')" class="bg-sky-700 hover:bg-sky-600 text-white px-2.5 py-1 rounded-lg font-bold text-[13px]">
+                  <i class="fa-solid fa-pen"></i> Editar
+                </button>` : ''}
+                <button onclick="reimprimirPedidoPOS('${escHTML(p.id)}')" class="bg-neutral-800 hover:bg-neutral-700 border border-stone-700 text-yellow-400 px-2.5 py-1 rounded-lg font-bold text-[13px]">
+                  <i class="fa-solid fa-print"></i> Reimprimir
+                </button>
+              </div>
             </div>
           </div>`;
       }).join('');

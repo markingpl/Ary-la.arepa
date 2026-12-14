@@ -547,9 +547,20 @@ app.put('/api/pedidos/:id', (req, res) => {
   const pedido = DB.pedidos.find(p => p.id === req.params.id);
   if (!pedido) return res.status(404).json({ ok: false, error: 'Pedido no encontrado' });
 
-  const { metodoPago, items, notaGeneral } = req.body || {};
+  const { metodoPago, items, notaGeneral, pagos } = req.body || {};
   if (items !== undefined && (!Array.isArray(items) || items.length === 0)) {
     return res.status(400).json({ ok: false, error: 'El pedido debe tener al menos un producto' });
+  }
+
+  // Cuenta dividida al editar (desde el POS): se valida contra el total nuevo ANTES de cambiar nada
+  let pagosNuevos = null;
+  if (Array.isArray(pagos)) {
+    const subtotalNuevo = (Array.isArray(items) ? items : (pedido.items || [])).reduce((a, b) => a + Math.max(0, Number(b.precio) || 0), 0);
+    const envio = Number(pedido.costoEnvio) || 0;
+    const descuentoNuevo = String(pedido.metodoPago).includes('Pauta') ? 0 : Math.min(Number(pedido.descuento) || 0, subtotalNuevo + envio);
+    const div = Pagos.normalizar(pagos, Math.max(0, subtotalNuevo + envio - descuentoNuevo));
+    if (div.error) return res.status(400).json({ ok: false, error: div.error });
+    pagosNuevos = div.pagos;
   }
 
   const cancelado = pedido.estado === 'CANCELADO';
@@ -572,6 +583,12 @@ app.put('/api/pedidos/:id', (req, res) => {
     delete pedido.pagos; delete pedido.pagaCon; delete pedido.cambio;
   }
   if (typeof notaGeneral === 'string') pedido.notaGeneral = notaGeneral.trim();
+  if (pagosNuevos) {
+    if (String(pedido.metodoPago).includes('Pauta')) pedido.descuento = 0; // deja de ser cortesía
+    pedido.pagos = pagosNuevos;
+    pedido.metodoPago = Pagos.textoMetodo(pagosNuevos);
+    delete pedido.pagaCon; delete pedido.cambio;
+  }
 
   // Recalcular totales
   pedido.subtotal = (pedido.items || []).reduce((a, b) => a + (Number(b.precio) || 0), 0);
@@ -598,6 +615,13 @@ app.put('/api/pedidos/:id', (req, res) => {
       pedido.metodoPago = 'Efectivo'; // ya no alcanza para dividir: queda en una sola forma
       delete pedido.pagos;
     }
+  }
+  // Efectivo: con cuánto paga (si se envía); 0 lo quita
+  if (req.body && req.body.pagaCon !== undefined) {
+    const pagaCon = Math.round(Number(req.body.pagaCon) || 0);
+    if (pedido.metodoPago === 'Efectivo' && pagaCon > 0) pedido.pagaCon = pagaCon;
+    else delete pedido.pagaCon;
+    delete pedido.cambio;
   }
   if (pedido.pagaCon) pedido.cambio = Math.max(0, pedido.pagaCon - pedido.total);
 

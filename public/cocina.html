@@ -116,6 +116,7 @@
             <div>
               <div class="flex justify-between items-center p-3 border-b border-stone-800 bg-neutral-950">
                 <span class="text-3xl font-black text-yellow-400 tracking-wider">${p.numero}</span>
+                ${p.editado ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-sky-900 border border-sky-500 text-sky-200 text-[11px] font-black align-middle" title="Pedido modificado después de hacerlo">✎ EDITADO</span>` : ''}
                 <span class="text-[12px] font-black px-2.5 py-0.5 rounded-full ${colorBadge} uppercase">${p.estado}</span>
                 <span class="text-xs text-stone-400"><i class="fa-regular fa-clock"></i> ${mins} min</span>
               </div>
@@ -231,6 +232,8 @@
     socket.on('estado-actualizado', ({ id, nuevoEstado, pedido }) => {
       const p = pedidos.find(x => x.id === id);
       if (p) {
+        // Si llegó el pedido completo (ej. lo editaron en caja) se toman sus productos nuevos
+        if (pedido) Object.assign(p, pedido);
         p.estado = nuevoEstado;
         if (pedido && pedido.motivoCancelacion) p.motivoCancelacion = pedido.motivoCancelacion;
       }
