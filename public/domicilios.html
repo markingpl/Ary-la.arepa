@@ -84,7 +84,9 @@
 
     async function cargarPedidosDomicilio() {
       try {
-        const res = await fetch('/api/pedidos');
+        // Solo los de hoy y los que siguen pendientes de días anteriores
+        const inicioHoy = new Date(); inicioHoy.setHours(0, 0, 0, 0);
+        const res = await fetch(`/api/pedidos?modalidad=Domicilio&desde=${inicioHoy.getTime()}&incluirActivos=1`);
         const todos = await res.json();
         // Solo nos interesan los pedidos de modalidad Domicilio
         pedidosDomi = todos.filter(p => p.modalidad === 'Domicilio' && p.estado !== 'CANCELADO');

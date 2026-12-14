@@ -44,6 +44,7 @@
       "bot.js",
       "sync.js",
       "pagos.js",
+      "whatsapp.js",
       "package.json",
       "public/**/*",
       "build/icon.png"

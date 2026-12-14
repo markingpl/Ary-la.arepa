@@ -129,6 +129,11 @@
             <i class="fa-solid fa-cloud text-sky-400"></i> Nube & Sincronización
             <span id="nav-sync-punto" class="ml-auto w-2.5 h-2.5 rounded-full bg-stone-600"></span>
           </button>
+
+          <button onclick="mostrarVista('whatsapp')" id="nav-whatsapp" class="w-full flex items-center gap-3 p-2 text-stone-400 hover:bg-neutral-800 font-bold rounded-xl text-left transition">
+            <i class="fa-brands fa-whatsapp text-green-400"></i> Bot de WhatsApp
+            <span id="nav-wa-punto" class="ml-auto w-2.5 h-2.5 rounded-full bg-stone-600"></span>
+          </button>
         </nav>
       </div>
 
@@ -735,7 +740,65 @@
             <input type="password" id="sync-key" placeholder="Pega aquí la clave (déjala vacía para conservar la actual)" autocomplete="off" class="w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white font-mono">
           </div>
           <button onclick="guardarConfigSync()" class="bg-yellow-400 hover:bg-yellow-300 text-black px-5 py-2.5 rounded-xl font-black">Guardar y conectar</button>
-          <div id="sync-aviso-columnas" class="hidden text-[11px] text-amber-300"></div>
+          <div id="sync-aviso-columnas" class="hidden text-[13px] text-amber-300"></div>
+        </div>
+      </section>
+
+      <!-- 13. BOT DE WHATSAPP -->
+      <section id="vista-whatsapp" class="hidden space-y-6 text-xs">
+        <div>
+          <h1 class="text-2xl font-black text-green-400 flex items-center gap-2"><i class="fa-brands fa-whatsapp"></i> Bot de WhatsApp</h1>
+          <p class="text-stone-400 mt-1">El bot toma pedidos por WhatsApp y el equipo sigue usando la app <b>WhatsApp Business</b> en el celular con el mismo número. Cuando alguien responde un chat desde el celular, o el cliente pide un <i>asesor</i>, el bot se calla en ese chat por un tiempo.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl space-y-1">
+            <span class="text-stone-400 font-bold uppercase text-[12px]">Estado</span>
+            <div id="wa-estado-texto" class="text-xl font-black">--</div>
+            <div id="wa-estado-detalle" class="text-stone-400"></div>
+          </div>
+          <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl space-y-1">
+            <span class="text-stone-400 font-bold uppercase text-[12px]">Mensajes (desde que arrancó el servidor)</span>
+            <div class="text-xl font-black text-white"><span id="wa-recibidos">0</span> recibidos · <span id="wa-enviados">0</span> enviados</div>
+            <div id="wa-ultimo" class="text-stone-400"></div>
+          </div>
+          <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl space-y-3">
+            <label class="flex items-center justify-between gap-3 cursor-pointer">
+              <span class="font-black text-white">Bot respondiendo</span>
+              <input type="checkbox" id="wa-activo" onchange="guardarConfigWhatsapp()" class="w-5 h-5 accent-green-500">
+            </label>
+            <div class="flex items-center justify-between gap-3">
+              <label for="wa-pausa" class="text-stone-300 font-bold">Minutos que se calla en un chat atendido por el equipo</label>
+              <input type="number" id="wa-pausa" min="5" max="1440" step="5" onchange="guardarConfigWhatsapp()" class="w-20 bg-neutral-800 border border-stone-700 p-2 rounded-lg text-white font-bold text-right">
+            </div>
+          </div>
+        </div>
+
+        <div id="wa-avisos" class="space-y-2"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl space-y-3">
+            <h3 class="font-black text-white text-sm">Chats atendidos por el equipo (bot en pausa)</h3>
+            <div id="wa-pausas" class="space-y-2"></div>
+          </div>
+          <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl space-y-3">
+            <h3 class="font-black text-white text-sm">Actividad reciente</h3>
+            <div id="wa-registro" class="space-y-1.5 max-h-80 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl space-y-2 max-w-3xl">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-black text-white text-sm">Datos para configurar en Meta</h3>
+            <a href="/whatsapp-conectar.html" target="_blank" class="bg-green-600 hover:bg-green-500 text-black px-4 py-2 rounded-xl font-black"><i class="fa-solid fa-link"></i> Conectar número (sin perder el celular)</a>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-stone-400 font-bold">URL del webhook:</span>
+            <code id="wa-url-webhook" class="bg-neutral-950 border border-stone-700 px-2 py-1 rounded text-yellow-300 font-mono break-all"></code>
+            <button onclick="navigator.clipboard.writeText(document.getElementById('wa-url-webhook').innerText)" class="text-yellow-400 underline font-bold">Copiar</button>
+          </div>
+          <p class="text-stone-400">Campos del webhook a suscribir: <b>messages</b> y <b>smb_message_echoes</b> (este último es el que avisa cuando responden desde el celular).</p>
+          <p class="text-stone-400">Las claves van en el servidor (Render → Environment): <span class="font-mono text-stone-300">WHATSAPP_TOKEN</span>, <span class="font-mono text-stone-300">WHATSAPP_PHONE_NUMBER_ID</span>, <span class="font-mono text-stone-300">WHATSAPP_VERIFY_TOKEN</span> y <span class="font-mono text-stone-300">WHATSAPP_APP_SECRET</span>. Para la página de conexión también <span class="font-mono text-stone-300">WHATSAPP_APP_ID</span> y <span class="font-mono text-stone-300">WHATSAPP_CONFIG_ID</span>.</p>
         </div>
       </section>
 
@@ -1028,8 +1091,9 @@
     }
 
     function mostrarVista(vista) {
-      const vistas = ['reportes', 'historial', 'cierres', 'menu', 'gastos', 'costos', 'nomina', 'inventario', 'cupones', 'qr-mesas', 'barrios', 'usuarios', 'backup', 'sync'];
+      const vistas = ['reportes', 'historial', 'cierres', 'menu', 'gastos', 'costos', 'nomina', 'inventario', 'cupones', 'qr-mesas', 'barrios', 'usuarios', 'backup', 'sync', 'whatsapp'];
       if (vista === 'sync') cargarEstadoSync(true);
+      if (vista === 'whatsapp') cargarEstadoWhatsapp();
       vistas.forEach(v => {
         const el = document.getElementById(`vista-${v}`);
         if (el) el.classList.toggle('hidden', v !== vista);
@@ -1675,6 +1739,8 @@
 
     // Pagos divididos: "Dividido: Efectivo $20.000 + Nequi / Bre-B $15.000" o la lista p.pagos
     function desglosePagos(p) {
+      // Rappi lo paga la plataforma (los pedidos viejos quedaron como "Efectivo")
+      if (String(p.modalidad || '').toLowerCase().includes('rappi') && !String(p.metodoPago || '').includes('Pauta')) return [{ metodo: 'Rappi', monto: Number(p.total) || 0 }];
       if (Array.isArray(p.pagos) && p.pagos.length > 1) return p.pagos;
       const t = String(p.metodoPago || '');
       if (t.startsWith('Dividido: ')) {
@@ -2784,6 +2850,71 @@
           ` Luego reinicia el programa.`;
       } else avisoCol.classList.add('hidden');
     }
+
+    // ==========================================
+    // BOT DE WHATSAPP
+    // ==========================================
+    const escWA = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const celularBonito = c => String(c || '').replace(/^57(\d{10})$/, '$1');
+
+    async function cargarEstadoWhatsapp() {
+      let e;
+      try { e = await fetch('/api/whatsapp/estado').then(r => r.json()); } catch (err) { return; }
+      const punto = document.getElementById('nav-wa-punto');
+      if (punto) punto.className = `ml-auto w-2.5 h-2.5 rounded-full ${!e.configurado ? 'bg-stone-600' : (e.activo && !e.ultimoError) ? 'bg-green-500' : e.activo ? 'bg-amber-500' : 'bg-red-500'}`;
+      if (document.getElementById('vista-whatsapp').classList.contains('hidden')) return;
+
+      const txt = document.getElementById('wa-estado-texto');
+      if (!e.configurado) { txt.innerText = 'Sin configurar'; txt.className = 'text-xl font-black text-stone-400'; }
+      else if (!e.activo) { txt.innerText = 'Bot apagado'; txt.className = 'text-xl font-black text-red-400'; }
+      else { txt.innerText = 'Conectado'; txt.className = 'text-xl font-black text-green-400'; }
+      document.getElementById('wa-estado-detalle').innerText = !e.configurado
+        ? 'Faltan en el servidor: ' + e.falta.join(', ')
+        : (e.activo ? 'Responde los mensajes de los clientes.' : 'Los mensajes llegan, pero el bot no responde.');
+      document.getElementById('wa-recibidos').innerText = e.mensajesRecibidos || 0;
+      document.getElementById('wa-enviados').innerText = e.mensajesEnviados || 0;
+      document.getElementById('wa-ultimo').innerText = e.ultimoMensaje ? 'Último mensaje: ' + new Date(e.ultimoMensaje).toLocaleString('es-CO') : 'Todavía no han llegado mensajes.';
+      document.getElementById('wa-activo').checked = Boolean(e.activo);
+      if (document.activeElement.id !== 'wa-pausa') document.getElementById('wa-pausa').value = e.pausaMinutos || 60;
+      document.getElementById('wa-url-webhook').innerText = location.origin + '/webhook/whatsapp';
+
+      const avisos = [];
+      if (e.configurado && !e.firmaVerificada) avisos.push('Falta <span class="font-mono">WHATSAPP_APP_SECRET</span>: sin ella no se puede comprobar que los mensajes vienen de Meta.');
+      if (e.ultimoError) avisos.push('Último error: ' + escWA(e.ultimoError));
+      if (location.hostname === 'localhost' || /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(location.hostname)) avisos.push('Estás en el programa del computador. El bot de WhatsApp funciona en la versión en línea (Render), porque Meta necesita una dirección pública.');
+      document.getElementById('wa-avisos').innerHTML = avisos.map(a => `<div class="bg-amber-950/50 border border-amber-700 text-amber-200 p-3 rounded-xl">${a}</div>`).join('');
+
+      document.getElementById('wa-pausas').innerHTML = (e.pausas || []).length
+        ? e.pausas.map(p => `
+          <div class="flex items-center justify-between gap-2 bg-neutral-950 border border-stone-800 rounded-xl p-2.5">
+            <div><div class="font-black text-white font-mono">${escWA(celularBonito(p.celular))}</div><div class="text-stone-400 text-[13px]">${escWA(p.motivo)} · ${p.minutosRestantes} min</div></div>
+            <button onclick="reanudarChatWhatsapp('${escWA(p.celular)}')" class="bg-green-600 hover:bg-green-500 text-black px-3 py-1.5 rounded-lg font-black">Reactivar bot</button>
+          </div>`).join('')
+        : '<div class="text-stone-500 italic">Ningún chat en pausa. El bot atiende todos.</div>';
+
+      const etiqueta = { cliente: ['Cliente', 'text-sky-400'], bot: ['Bot', 'text-green-400'], equipo: ['Celular', 'text-yellow-400'], pausado: ['Pausa', 'text-stone-400'], error: ['Error', 'text-red-400'] };
+      document.getElementById('wa-registro').innerHTML = (e.registro || []).length
+        ? e.registro.map(r => {
+            const [nom, color] = etiqueta[r.tipo] || [r.tipo, 'text-stone-300'];
+            return `<div class="border-b border-stone-800/70 pb-1"><span class="font-black ${color}">${nom}</span> <span class="text-stone-500 font-mono">${escWA(celularBonito(r.celular))} · ${new Date(r.fecha).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}</span><div class="text-stone-300 whitespace-pre-line">${escWA(r.texto)}</div></div>`;
+          }).join('')
+        : '<div class="text-stone-500 italic">Sin actividad todavía.</div>';
+    }
+
+    async function guardarConfigWhatsapp() {
+      await fetch('/api/whatsapp/config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activo: document.getElementById('wa-activo').checked, pausaMinutos: Number(document.getElementById('wa-pausa').value) })
+      });
+      cargarEstadoWhatsapp();
+    }
+
+    async function reanudarChatWhatsapp(celular) {
+      await fetch('/api/whatsapp/reanudar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ celular }) });
+      cargarEstadoWhatsapp();
+    }
+    setInterval(cargarEstadoWhatsapp, 10000);
+    setTimeout(cargarEstadoWhatsapp, 1500);
 
     async function cargarEstadoSync() {
       try { pintarEstadoSync(await (await fetch('/api/sync/estado')).json()); } catch (e) {}

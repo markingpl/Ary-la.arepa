@@ -29,6 +29,10 @@ function leerTexto(metodoPago) {
 // Desglose de un pedido: siempre una lista de { metodo, monto }
 function desglose(pedido) {
   if (!pedido) return [];
+  // Rappi lo paga la plataforma: no entra a la caja (los pedidos viejos quedaron como "Efectivo")
+  if (String(pedido.modalidad || '').toLowerCase().includes('rappi') && !/pauta/i.test(pedido.metodoPago || '')) {
+    return [{ metodo: 'Rappi', monto: Number(pedido.total) || 0 }];
+  }
   if (Array.isArray(pedido.pagos) && pedido.pagos.length > 1) return pedido.pagos;
   const leidos = leerTexto(pedido.metodoPago);
   if (leidos) return leidos;

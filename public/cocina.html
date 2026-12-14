@@ -67,7 +67,7 @@
 
     async function cargarPedidos() {
       try {
-        const res = await fetch('/api/pedidos');
+        const res = await fetch('/api/pedidos?activos=1');
         pedidos = await res.json();
         renderComandas();
       } catch (err) {

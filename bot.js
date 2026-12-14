@@ -347,7 +347,10 @@ function crearBot({ getDB, registrarPedido, horarios }) {
     return t;
   }
 
-  return { responder, _sesiones: sesiones };
+  // El cliente pide hablar con una persona (whatsapp.js pausa el bot en ese chat)
+  const quiereAsesor = (mensaje) => es(normalizar(mensaje), RE.asesor);
+
+  return { responder, quiereAsesor, _sesiones: sesiones };
 }
 
 module.exports = crearBot;

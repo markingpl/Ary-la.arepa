@@ -39,7 +39,16 @@
     try { return await fetch('/api/sync/estado').then(r => r.json()); } catch (e) { return null; }
   }
 
-  // Compara la copia del dispositivo con el servidor y le devuelve lo que le falte
+  // Copia inicial: los pedidos de los últimos 2 días (los nuevos llegan por el socket)
+  async function llenarCopia() {
+    try {
+      const recientes = await fetch(`/api/pedidos?desde=${Date.now() - 2 * 24 * 60 * 60 * 1000}`).then(r => r.json());
+      if (Array.isArray(recientes)) guardar(recientes);
+    } catch (e) {}
+  }
+
+  // Compara la copia del dispositivo con el servidor y le devuelve lo que le falte.
+  // Solo se piden los identificadores: bajar todos los pedidos pesa mucho en un equipo lento.
   let revisando = false;
   async function revisar() {
     if (revisando) return;
@@ -47,14 +56,13 @@
     try {
       const estado = await estadoNube();
       pintarAviso(estado);
-      const servidor = await fetch('/api/pedidos').then(r => r.json());
-      if (!Array.isArray(servidor)) return;
-      guardar(servidor.filter(p => (Number(p.timestamp) || 0) >= limite()));
 
       // Esperar a que el servidor termine de bajar el historial de la nube,
       // para no devolverle una versión vieja de un pedido que sí estaba allá
       if (!estado || !estado.historialListo) return;
-      const enServidor = new Set(servidor.map(p => p.id));
+      const ids = await fetch(`/api/pedidos?historico=1&soloIds=1&desde=${limite()}`).then(r => r.json());
+      if (!Array.isArray(ids)) return;
+      const enServidor = new Set(ids);
       const faltantes = Object.values(leer()).filter(p => !enServidor.has(p.id));
       if (!faltantes.length) return;
 
@@ -121,7 +129,7 @@
       s.on('estado-actualizado', ({ pedido }) => { if (pedido) guardar([pedido]); });
       s.on('connect', () => setTimeout(revisar, 3000)); // tras un reinicio del servidor
     }
-    setTimeout(revisar, 2000);
+    setTimeout(() => llenarCopia().then(revisar), 2000);
     setInterval(revisar, REVISAR_MS);
     setInterval(async () => pintarAviso(await estadoNube()), ESTADO_MS);
   }

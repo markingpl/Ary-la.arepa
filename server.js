@@ -14,7 +14,11 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: "*" } });
 
-app.use(express.json({ limit: '15mb' }));
+app.use(express.json({
+  limit: '15mb',
+  // El webhook de WhatsApp necesita el mensaje original para comprobar la firma de Meta
+  verify: (req, res, buf) => { if (req.originalUrl.startsWith('/webhook/whatsapp')) req.rawBody = buf; }
+}));
 app.use(express.urlencoded({ limit: '15mb', extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/img', express.static(path.join(__dirname, 'public', 'img')));
@@ -236,7 +240,12 @@ if (!DB.nomina) DB.nomina = DB_DEFAULT.nomina;
 // Antes el bowl de domicilio (inv-8) se descontaba fijo; ahora se marca como "empaque" y se puede cambiar
 (DB.inventario || []).forEach(i => { if (i && i.id === 'inv-8' && i.empaqueDomicilio === undefined) i.empaqueDomicilio = true; });
 
+// La copia del día se actualiza como máximo cada 15 minutos (en un equipo lento,
+// copiar todo el archivo en cada venta se nota)
+let ultimaCopiaMs = 0;
 function copiaDiaria() {
+  if (Date.now() - ultimaCopiaMs < 15 * 60 * 1000) return;
+  ultimaCopiaMs = Date.now();
   const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); // AAAA-MM-DD
   const destino = path.join(COPIAS_DIR, `data-${hoy}.json`);
   try {
@@ -249,18 +258,32 @@ function copiaDiaria() {
   }
 }
 
-function guardarArchivoLocal() {
+function escribirArchivoLocal() {
+  clearTimeout(temporizadorGuardado);
+  temporizadorGuardado = null;
   try {
     // Se escribe primero en un archivo temporal y luego se reemplaza: si el equipo
     // se apaga a mitad del guardado, data.json no queda dañado.
+    // Sin sangría: el archivo pesa casi la mitad y se escribe más rápido.
     const tmp = `${DATA_FILE}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(DB, null, 2));
+    fs.writeFileSync(tmp, JSON.stringify(DB));
     fs.renameSync(tmp, DATA_FILE);
     copiaDiaria();
   } catch (err) {
     console.error('⚠️ No se pudo guardar data.json:', err.message);
   }
 }
+
+// Una venta toca varias cosas (inventario, clientes, pedido): se agrupan en un solo
+// guardado un instante después, en vez de escribir el archivo completo tres veces.
+let temporizadorGuardado = null;
+function guardarArchivoLocal() {
+  if (!temporizadorGuardado) temporizadorGuardado = setTimeout(escribirArchivoLocal, 250);
+}
+
+// Guardar lo pendiente antes de que el programa se cierre
+process.on('exit', () => { if (temporizadorGuardado) escribirArchivoLocal(); });
+['SIGINT', 'SIGTERM'].forEach(sig => process.on(sig, () => { if (temporizadorGuardado) escribirArchivoLocal(); process.exit(0); }));
 
 // Guarda en el computador y anota el cambio para subirlo a la nube
 function guardarDB(claveModificada = null) {
@@ -447,9 +470,34 @@ app.get('/api/data-inicial', (req, res) => {
   // No exponer claves ni el PIN al navegador
   const { usuarios, ...resto } = DB;
   const { pinAdmin, ...infoPublica } = DB.info || {};
-  res.json({ ...resto, pedidos: (resto.pedidos || []).filter(p => !esDeNextar(p)), info: infoPublica });
+  // Sin pedidos: ninguna pantalla los lee de aquí y con el historial pesan varios MB
+  res.json({ ...resto, pedidos: [], info: infoPublica });
 });
-app.get('/api/pedidos', (req, res) => res.json(req.query.historico ? DB.pedidos : DB.pedidos.filter(p => !esDeNextar(p))));
+// Filtros para que cada pantalla pida solo lo que muestra (en un equipo lento
+// mandar todo el historial a cada pantalla se nota):
+//   ?desde=ms&hasta=ms   rango de fecha (timestamp)
+//   ?activos=1           solo los que no están entregados ni cancelados
+//   ?incluirActivos=1    además del rango, los activos de días anteriores
+//   ?modalidad=Domicilio
+//   ?soloIds=1           solo los identificadores
+//   ?historico=1         incluye los pedidos importados de Nextar
+const esActivo = p => p.estado !== 'ENTREGADO' && p.estado !== 'CANCELADO';
+app.get('/api/pedidos', (req, res) => {
+  const q = req.query;
+  let lista = q.historico ? DB.pedidos : DB.pedidos.filter(p => !esDeNextar(p));
+  const desde = Number(q.desde) || 0;
+  const hasta = Number(q.hasta) || 0;
+  if (desde || hasta || q.activos) {
+    lista = lista.filter(p => {
+      const t = Number(p.timestamp) || 0;
+      const enRango = (!desde || t >= desde) && (!hasta || t < hasta);
+      if (q.activos) return esActivo(p) && (!(desde || hasta) || enRango);
+      return enRango || (q.incluirActivos && esActivo(p));
+    });
+  }
+  if (q.modalidad) lista = lista.filter(p => p.modalidad === q.modalidad);
+  res.json(q.soloIds ? lista.map(p => p.id) : lista);
+});
 
 app.get('/api/pedido/:id', (req, res) => {
   const p = DB.pedidos.find(x => x.id === req.params.id);
@@ -1015,6 +1063,16 @@ const bot = crearBot({
   registrarPedido: registrarPedidoEnSistema,
   horarios: verificarEstadoServicios
 });
+
+// Conexión con WhatsApp (API oficial de Meta, coexistencia con la app del celular)
+const crearWhatsapp = require('./whatsapp');
+const whatsapp = crearWhatsapp({
+  bot,
+  getConfig: () => (DB.info && DB.info.botWhatsapp) || {},
+  guardarConfig: (cfg) => { DB.info = { ...(DB.info || {}), botWhatsapp: cfg }; guardarDB('info'); },
+  verificarPin: (pin) => Boolean(pin) && String(pin) === String((DB.info && DB.info.pinAdmin) || '1234')
+});
+whatsapp.registrarRutas(app);
 
 app.post('/api/bot/chat', (req, res) => {
   try {

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Conectar WhatsApp - Ary la arepa</title>
+  <link rel="stylesheet" href="/vendor/tailwind.css">
+  <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
+</head>
+<body class="bg-neutral-950 text-stone-200 min-h-screen flex items-start justify-center p-4 text-sm">
+  <main class="max-w-xl w-full space-y-5 py-6">
+    <div>
+      <h1 class="text-2xl font-black text-green-400 flex items-center gap-2"><i class="fa-brands fa-whatsapp"></i> Conectar WhatsApp al bot</h1>
+      <p class="text-stone-400 mt-1">Conecta el número que ya usan en la app <b>WhatsApp Business</b> del celular. El celular sigue funcionando igual: verán y podrán responder todos los chats.</p>
+    </div>
+
+    <div id="aviso-config" class="hidden bg-red-950/60 border border-red-700 text-red-200 p-3 rounded-xl"></div>
+
+    <ol class="bg-neutral-900 border border-stone-800 rounded-2xl p-4 space-y-2 list-decimal list-inside text-stone-300">
+      <li>Ten a mano el celular con la app <b>WhatsApp Business</b> actualizada.</li>
+      <li>Escribe el PIN del administrador y toca <b>Conectar con Facebook</b>.</li>
+      <li>En la ventana de Meta elige <b>conectar tu cuenta existente de WhatsApp Business</b>, escribe el número y escanea el código QR que te muestra, desde la app (Configuración → Plataforma para empresas).</li>
+      <li>Acepta compartir el historial de chats. Al terminar, aquí aparecen los datos para poner en Render.</li>
+    </ol>
+
+    <div class="bg-neutral-900 border border-stone-800 rounded-2xl p-4 space-y-3">
+      <label class="block">
+        <span class="font-bold text-stone-300">PIN del administrador</span>
+        <input id="pin" type="password" inputmode="numeric" autocomplete="off" class="mt-1 w-full bg-neutral-800 border border-stone-700 p-2.5 rounded-xl text-white font-bold tracking-widest">
+      </label>
+      <button id="btn-conectar" onclick="conectar()" disabled class="w-full bg-[#1877f2] hover:bg-[#166fe5] text-white py-3 rounded-xl font-black disabled:opacity-40 disabled:cursor-not-allowed">
+        <i class="fa-brands fa-facebook"></i> Conectar con Facebook
+      </button>
+      <div id="estado" class="text-stone-400"></div>
+    </div>
+
+    <div id="resultado" class="hidden bg-neutral-900 border border-green-700 rounded-2xl p-4 space-y-3"></div>
+  </main>
+
+  <script>
+    let CONFIG = null;
+    let datosRegistro = { wabaId: null, phoneNumberId: null };
+    let codigo = null;
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const estado = (t, color = 'text-stone-400') => { const e = document.getElementById('estado'); e.className = color; e.innerHTML = t; };
+
+    async function iniciar() {
+      CONFIG = await fetch('/api/whatsapp/conectar/config').then(r => r.json()).catch(() => null);
+      if (!CONFIG || !CONFIG.listo) {
+        const aviso = document.getElementById('aviso-config');
+        aviso.classList.remove('hidden');
+        aviso.innerHTML = 'Faltan variables en el servidor (Render → Environment): <b>' + esc(((CONFIG && CONFIG.falta) || ['WHATSAPP_APP_ID', 'WHATSAPP_CONFIG_ID', 'WHATSAPP_APP_SECRET']).join(', ')) + '</b>.';
+        return;
+      }
+      window.fbAsyncInit = function () {
+        FB.init({ appId: CONFIG.appId, autoLogAppEvents: true, xfbml: true, version: CONFIG.version });
+        document.getElementById('btn-conectar').disabled = false;
+      };
+      const s = document.createElement('script');
+      s.async = true; s.defer = true; s.crossOrigin = 'anonymous';
+      s.src = 'https://connect.facebook.net/en_US/sdk.js';
+      s.onerror = () => estado('No se pudo cargar Facebook. Revisa la conexión o un bloqueador de anuncios.', 'text-red-400');
+      document.body.appendChild(s);
+    }
+
+    // Meta avisa por mensaje cuando termina el registro (y trae el id de la cuenta)
+    window.addEventListener('message', (event) => {
+      if (!/facebook\.com$/.test(new URL(event.origin).hostname)) return;
+      let data;
+      try { data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data; } catch (e) { return; }
+      if (!data || data.type !== 'WA_EMBEDDED_SIGNUP') return;
+      if (data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING' || data.event === 'FINISH' || data.event === 'FINISH_ONLY_WABA') {
+        datosRegistro.wabaId = data.data && data.data.waba_id;
+        datosRegistro.phoneNumberId = data.data && data.data.phone_number_id;
+        if (data.event === 'FINISH') estado('⚠️ Meta conectó el número como <b>solo API</b>, no con la app del celular. Revisa el celular: si la app WhatsApp Business dejó de funcionar, avísanos antes de seguir.', 'text-amber-300');
+        terminar();
+      } else if (data.event === 'CANCEL') {
+        estado('Se cerró la ventana de Meta antes de terminar' + (data.data && data.data.current_step ? ` (paso: ${esc(data.data.current_step)})` : '') + '.', 'text-amber-300');
+      } else if (data.event === 'ERROR') {
+        estado('Meta mostró un error: ' + esc(data.data && data.data.error_message), 'text-red-400');
+      }
+    });
+
+    function conectar() {
+      if (!document.getElementById('pin').value.trim()) return estado('Escribe el PIN del administrador.', 'text-red-400');
+      codigo = null; datosRegistro = { wabaId: null, phoneNumberId: null };
+      estado('Abriendo la ventana de Meta...');
+      FB.login((respuesta) => {
+        if (respuesta.authResponse && respuesta.authResponse.code) {
+          codigo = respuesta.authResponse.code; // vence en 5 minutos
+          terminar();
+        } else {
+          estado('No se completó el inicio de sesión con Facebook.', 'text-amber-300');
+        }
+      }, {
+        config_id: CONFIG.configId,
+        response_type: 'code',
+        override_default_response_type: true,
+        extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' }
+      });
+    }
+
+    // Se necesitan las dos cosas: el código (de FB.login) y el id de la cuenta (del mensaje)
+    let enviando = false;
+    async function terminar() {
+      if (!codigo || !datosRegistro.wabaId || enviando) return;
+      enviando = true;
+      estado('Terminando la conexión con WhatsApp...');
+      try {
+        const r = await fetch('/api/whatsapp/conectar', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: document.getElementById('pin').value.trim(), code: codigo, wabaId: datosRegistro.wabaId })
+        }).then(r => r.json());
+        mostrarResultado(r);
+      } catch (e) {
+        estado('No se pudo hablar con el servidor: ' + esc(e.message), 'text-red-400');
+      } finally {
+        enviando = false;
+      }
+    }
+
+    function mostrarResultado(r) {
+      const pasos = (r.pasos || []).map(p => `<li class="${p.ok ? 'text-green-400' : 'text-red-400'}">${p.ok ? '✓' : '✗'} ${esc(p.nombre)}${p.error ? ' — ' + esc(p.error) : ''}</li>`).join('');
+      const box = document.getElementById('resultado');
+      box.classList.remove('hidden');
+      if (!r.ok) {
+        estado('No se pudo terminar la conexión.', 'text-red-400');
+        box.className = 'bg-neutral-900 border border-red-700 rounded-2xl p-4 space-y-3';
+        box.innerHTML = `<h2 class="font-black text-red-400">Error: ${esc(r.error)}</h2><ul class="space-y-1">${pasos}</ul>`;
+        return;
+      }
+      estado('✓ Número conectado.', 'text-green-400');
+      const fila = (nombre, valor) => `
+        <div class="space-y-1">
+          <div class="font-mono text-stone-300 font-bold">${nombre}</div>
+          <div class="flex gap-2"><input readonly value="${esc(valor)}" class="flex-1 min-w-0 bg-neutral-950 border border-stone-700 p-2 rounded-lg font-mono text-yellow-300 text-xs">
+          <button onclick="navigator.clipboard.writeText(this.previousElementSibling.value); this.innerText='Copiado'" class="px-3 bg-neutral-800 border border-stone-700 rounded-lg font-bold text-xs">Copiar</button></div>
+        </div>`;
+      box.innerHTML = `
+        <h2 class="font-black text-green-400 text-base">✓ ${esc(r.telefono)} ${r.nombre ? '(' + esc(r.nombre) + ')' : ''}</h2>
+        ${r.coexistencia === false ? '<div class="text-amber-300 font-bold">⚠️ Meta dice que el número NO quedó en coexistencia con la app.</div>' : ''}
+        <ul class="space-y-1">${pasos}</ul>
+        <p class="text-stone-300">Ahora pega estos dos valores en <b>Render → Environment</b> y guarda (Render se reinicia solo):</p>
+        ${fila('WHATSAPP_TOKEN', r.token)}
+        ${fila('WHATSAPP_PHONE_NUMBER_ID', r.phoneNumberId)}
+        <p class="text-red-300 text-xs font-bold">El token es como una contraseña: no lo compartas ni lo mandes por chat. Esta página no lo guarda.</p>
+        <p class="text-stone-400 text-xs">Falta además agregar un medio de pago en WhatsApp Manager (Meta lo pide para terminar la conexión).</p>`;
+    }
+
+    iniciar();
+  </script>
+</body>
+</html>

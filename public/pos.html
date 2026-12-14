@@ -188,7 +188,7 @@
 
       <div class="flex flex-wrap gap-2 items-center">
         <button onclick="cambiarDiaHistorialPOS(-1)" class="px-2.5 py-2 bg-neutral-800 border border-stone-700 rounded-xl text-stone-300 hover:text-white" title="Día anterior"><i class="fa-solid fa-chevron-left"></i></button>
-        <input type="date" id="hist-pos-fecha" onchange="renderHistorialPOS()" class="bg-neutral-800 border border-stone-700 px-3 py-2 rounded-xl text-white font-bold">
+        <input type="date" id="hist-pos-fecha" onchange="cargarHistorialPOS()" class="bg-neutral-800 border border-stone-700 px-3 py-2 rounded-xl text-white font-bold">
         <button onclick="cambiarDiaHistorialPOS(1)" class="px-2.5 py-2 bg-neutral-800 border border-stone-700 rounded-xl text-stone-300 hover:text-white" title="Día siguiente"><i class="fa-solid fa-chevron-right"></i></button>
         <select id="hist-pos-estado" onchange="renderHistorialPOS()" class="bg-neutral-800 border border-stone-700 px-3 py-2 rounded-xl text-white font-bold">
           <option value="TODOS">Todos los estados</option>
@@ -358,7 +358,12 @@
         </div>
 
         <!-- Método de Pago -->
-        <div class="grid grid-cols-4 gap-1.5 text-[13px] font-bold">
+        <!-- Rappi: el pago lo hace la plataforma, no entra a la caja -->
+        <div id="box-rappi-pos" class="hidden bg-orange-950/50 border border-orange-700 text-orange-300 rounded-xl p-2 text-[11px] font-bold text-center">
+          🛵 Pagado por Rappi · se suma en "Ventas Rappi" del cierre (no en el efectivo)
+        </div>
+
+        <div id="grid-pagos-pos" class="grid grid-cols-4 gap-1.5 text-[13px] font-bold">
           <button onclick="setMetodoPagoPOS('Efectivo')" id="btn-pago-Efectivo" class="py-2 rounded-xl bg-yellow-400 text-black text-center">Efectivo</button>
           <button onclick="setMetodoPagoPOS('Nequi / Bre-B')" id="btn-pago-Nequi" class="py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center">Nequi/QR</button>
           <button onclick="setMetodoPagoPOS('Pauta')" id="btn-pago-Pauta" class="py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center">Pauta ($0)</button>
@@ -866,6 +871,10 @@
         inputDir.placeholder = mod === 'Rappi' ? 'Código de orden Rappi' : 'Para llevar en barra';
       }
 
+      // Los pedidos de Rappi se pagan por la plataforma: forma de pago "Rappi"
+      if (mod === 'Rappi') setMetodoPagoPOS('Rappi');
+      else if (metodoPagoActual === 'Rappi') setMetodoPagoPOS('Efectivo');
+
       calcularTotalesPOS();
     }
 
@@ -880,6 +889,8 @@
           : 'py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center';
       });
       document.getElementById('box-efectivo-pos').classList.toggle('hidden', metodo !== 'Efectivo');
+      document.getElementById('box-rappi-pos').classList.toggle('hidden', metodo !== 'Rappi');
+      document.getElementById('grid-pagos-pos').classList.toggle('hidden', metodo === 'Rappi');
       document.getElementById('box-dividido-pos').classList.toggle('hidden', metodo !== 'Dividido');
       calcularTotalesPOS();
     }
@@ -1167,9 +1178,16 @@
     const fechaInput = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const historialAbierto = () => !document.getElementById('modal-historial-pos').classList.contains('hidden');
 
+    function rangoDiaHistorialPOS() {
+      const [a, m, d] = (document.getElementById('hist-pos-fecha').value || fechaInput(new Date())).split('-').map(Number);
+      return { inicio: new Date(a, m - 1, d).getTime(), fin: new Date(a, m - 1, d + 1).getTime() };
+    }
+
     async function cargarHistorialPOS() {
       try {
-        const res = await fetch('/api/pedidos?historico=1');
+        // Solo el día elegido (todo el historial pesa varios MB)
+        const { inicio, fin } = rangoDiaHistorialPOS();
+        const res = await fetch(`/api/pedidos?historico=1&desde=${inicio}&hasta=${fin}`);
         pedidosHistorialPOS = await res.json();
       } catch (e) {
         document.getElementById('hist-pos-lista').innerHTML = '<div class="text-center text-red-400 p-6">No se pudo cargar el historial. Revisa la conexión.</div>';
@@ -1194,7 +1212,7 @@
       const inputFecha = document.getElementById('hist-pos-fecha');
       const [a, m, d] = (inputFecha.value || fechaInput(new Date())).split('-').map(Number);
       inputFecha.value = fechaInput(new Date(a, m - 1, d + dias));
-      renderHistorialPOS();
+      cargarHistorialPOS();
     }
 
     function renderHistorialPOS() {
