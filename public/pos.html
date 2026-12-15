@@ -228,8 +228,17 @@
         <input type="text" id="modal-item-nota" placeholder="Ej: bien tostada, salsas aparte, sin tartara..." class="w-full bg-neutral-800 border border-stone-700 rounded-xl p-2.5 text-xs text-white">
       </div>
 
+      <div class="flex items-center justify-between bg-neutral-950 border border-stone-800 rounded-2xl p-2.5">
+        <span class="text-xs font-black text-stone-300 uppercase tracking-wider">Cantidad</span>
+        <div class="flex items-center gap-2">
+          <button onclick="cambiarCantidadModalPOS(-1)" class="w-11 h-11 rounded-xl bg-neutral-800 border border-stone-700 text-white text-xl font-black hover:bg-neutral-700">−</button>
+          <span id="modal-item-cantidad" class="w-10 text-center text-2xl font-black text-white">1</span>
+          <button onclick="cambiarCantidadModalPOS(1)" class="w-11 h-11 rounded-xl bg-neutral-800 border border-stone-700 text-white text-xl font-black hover:bg-neutral-700">+</button>
+        </div>
+      </div>
+
       <button onclick="confirmarAgregarAlCarrito()" class="w-full bg-yellow-400 hover:bg-yellow-300 text-black py-3.5 rounded-2xl font-black text-sm uppercase transition shadow">
-        Agregar a la Orden • <span id="modal-item-total">$0</span>
+        Agregar <span id="modal-item-cantidad-btn"></span>a la Orden • <span id="modal-item-total">$0</span>
       </button>
     </div>
   </div>
@@ -749,6 +758,29 @@
       `).join('');
     }
 
+    // Agrupa productos iguales (mismo producto, extras, nota y precio) para mostrar "3x ..."
+    // La comanda sigue guardando un renglón por unidad: así el inventario y la cocina no cambian.
+    function claveItem(it) {
+      const extras = (it.extras || []).map(e => typeof e === 'object' ? `${e.nombre}:${e.precio || 0}` : String(e)).join('|');
+      return [it.id, it.nombre, it.precio, extras, it.notas || ''].join('#');
+    }
+    function agruparItems(items) {
+      const grupos = [];
+      const porClave = new Map();
+      (items || []).forEach((it, idx) => {
+        const k = claveItem(it);
+        if (!porClave.has(k)) { porClave.set(k, { it, cantidad: 0, indices: [] }); grupos.push(porClave.get(k)); }
+        const g = porClave.get(k); g.cantidad++; g.indices.push(idx);
+      });
+      return grupos;
+    }
+
+    let cantidadModalPOS = 1;
+    function cambiarCantidadModalPOS(delta) {
+      cantidadModalPOS = Math.min(50, Math.max(1, cantidadModalPOS + delta));
+      recalcularModalPOS();
+    }
+
     function seleccionarProductoPOS(idx) {
       if (categoriaActual === 'arepas') {
         itemEnPersonalizacion = { ...DATA.productos[idx] };
@@ -768,6 +800,7 @@
       document.getElementById('modal-item-nombre').innerText = itemEnPersonalizacion.nombre;
       document.getElementById('modal-item-desc').innerText = itemEnPersonalizacion.desc || '';
       document.getElementById('modal-item-nota').value = '';
+      cantidadModalPOS = 1;
 
       // RENDERIZAR EXTRAS EN TAMAÑO VISIBLE
       document.getElementById('lista-extras-pos').innerHTML = (DATA.extras || []).map(ex => `
@@ -787,7 +820,9 @@
     function recalcularModalPOS() {
       let total = itemEnPersonalizacion.precio;
       document.querySelectorAll('.check-extra-pos:checked').forEach(c => total += parseInt(c.dataset.precio));
-      document.getElementById('modal-item-total').innerText = `$${total.toLocaleString()}`;
+      document.getElementById('modal-item-cantidad').innerText = cantidadModalPOS;
+      document.getElementById('modal-item-cantidad-btn').innerText = cantidadModalPOS > 1 ? `${cantidadModalPOS} ` : '';
+      document.getElementById('modal-item-total').innerText = `$${(total * cantidadModalPOS).toLocaleString()}`;
     }
 
     function cerrarModalPersonalizar() {
@@ -801,13 +836,16 @@
       }));
       const sumaExtras = extras.reduce((a, b) => a + b.precio, 0);
 
-      carritoPOS.push({
-        id: itemEnPersonalizacion.id,
-        nombre: itemEnPersonalizacion.nombre,
-        precio: itemEnPersonalizacion.precio + sumaExtras,
-        extras,
-        notas: document.getElementById('modal-item-nota').value.trim()
-      });
+      const notas = document.getElementById('modal-item-nota').value.trim();
+      for (let i = 0; i < cantidadModalPOS; i++) {
+        carritoPOS.push({
+          id: itemEnPersonalizacion.id,
+          nombre: itemEnPersonalizacion.nombre,
+          precio: itemEnPersonalizacion.precio + sumaExtras,
+          extras: extras.map(e => ({ ...e })),
+          notas
+        });
+      }
 
       cerrarModalPersonalizar();
       actualizarCarritoPOS();
@@ -823,19 +861,28 @@
         return;
       }
 
-      box.innerHTML = carritoPOS.map((it, idx) => `
-        <div class="bg-neutral-950 p-2 rounded-xl border border-stone-800 flex justify-between items-start text-xs">
-          <div>
-            <div class="font-bold text-white">${it.nombre}</div>
+      box.innerHTML = agruparItems(carritoPOS).map(g => {
+        const it = g.it;
+        const ultimo = g.indices[g.indices.length - 1];
+        return `
+        <div class="bg-neutral-950 p-2 rounded-xl border border-stone-800 flex justify-between items-start gap-2 text-xs">
+          <div class="min-w-0">
+            <div class="font-bold text-white">${g.cantidad > 1 ? `<span class="text-yellow-400">${g.cantidad}x</span> ` : ''}${it.nombre}</div>
             ${it.extras && it.extras.length ? `<div class="text-[12px] text-yellow-400">+ ${it.extras.map(e => e.nombre).join(', ')}</div>` : ''}
             ${it.notas ? `<div class="text-[12px] text-stone-400 italic">* ${it.notas}</div>` : ''}
+            ${g.cantidad > 1 ? `<div class="text-[11px] text-stone-500">$${(it.precio || 0).toLocaleString()} c/u</div>` : ''}
           </div>
-          <div class="flex items-center gap-2">
-            <span class="font-black text-yellow-400">$${(it.precio || 0).toLocaleString()}</span>
-            <button onclick="eliminarItemPOS(${idx})" class="text-red-400 hover:text-red-300 font-bold px-1">✕</button>
+          <div class="flex flex-col items-end gap-1 flex-shrink-0">
+            <span class="font-black text-yellow-400">$${((it.precio || 0) * g.cantidad).toLocaleString()}</span>
+            <div class="flex items-center gap-1">
+              <button onclick="eliminarItemPOS(${ultimo})" class="w-7 h-7 rounded-lg bg-neutral-800 border border-stone-700 text-white font-black hover:bg-neutral-700" title="Quitar una">−</button>
+              <span class="w-6 text-center font-black text-white">${g.cantidad}</span>
+              <button onclick="duplicarItemPOS(${ultimo})" class="w-7 h-7 rounded-lg bg-neutral-800 border border-stone-700 text-white font-black hover:bg-neutral-700" title="Agregar otra igual">+</button>
+              ${g.cantidad > 1 ? `<button onclick="eliminarGrupoPOS(${ultimo})" class="text-red-400 hover:text-red-300 font-bold px-1" title="Quitar todas">✕</button>` : ''}
+            </div>
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
 
       // Bajar automáticamente para ver el último producto agregado
       box.scrollTop = box.scrollHeight;
@@ -844,6 +891,19 @@
 
     function eliminarItemPOS(idx) {
       carritoPOS.splice(idx, 1);
+      actualizarCarritoPOS();
+    }
+
+    function duplicarItemPOS(idx) {
+      const it = carritoPOS[idx];
+      if (!it) return;
+      carritoPOS.splice(idx + 1, 0, { ...it, extras: (it.extras || []).map(e => (typeof e === 'object' ? { ...e } : e)) });
+      actualizarCarritoPOS();
+    }
+
+    function eliminarGrupoPOS(idx) {
+      const clave = claveItem(carritoPOS[idx]);
+      carritoPOS = carritoPOS.filter(it => claveItem(it) !== clave);
       actualizarCarritoPOS();
     }
 
@@ -1485,11 +1545,11 @@
       document.getElementById('ticket-nota-general').innerText = p.notaGeneral || '';
       document.getElementById('ticket-box-nota').style.display = p.notaGeneral ? '' : 'none';
 
-      document.getElementById('ticket-items').innerHTML = p.items.map(it => `
+      document.getElementById('ticket-items').innerHTML = agruparItems(p.items).map(({ it, cantidad }) => `
         <div>
           <div class="flex justify-between font-bold">
-            <span>1x ${it.nombre}</span>
-            <span>$${(it.precio || 0).toLocaleString()}</span>
+            <span>${cantidad}x ${it.nombre}</span>
+            <span>$${((it.precio || 0) * cantidad).toLocaleString()}</span>
           </div>
           ${it.extras && it.extras.length ? `
             <div class="text-[12px] pl-2 text-stone-800">

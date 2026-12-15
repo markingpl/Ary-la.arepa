@@ -84,6 +84,23 @@
       renderComandas();
     }
 
+    // Agrupa productos iguales (mismo producto, extras, nota y precio) para mostrar "3x ..."
+    // La comanda sigue guardando un renglón por unidad: así el inventario y la cocina no cambian.
+    function claveItem(it) {
+      const extras = (it.extras || []).map(e => typeof e === 'object' ? `${e.nombre}:${e.precio || 0}` : String(e)).join('|');
+      return [it.id, it.nombre, it.precio, extras, it.notas || ''].join('#');
+    }
+    function agruparItems(items) {
+      const grupos = [];
+      const porClave = new Map();
+      (items || []).forEach((it, idx) => {
+        const k = claveItem(it);
+        if (!porClave.has(k)) { porClave.set(k, { it, cantidad: 0, indices: [] }); grupos.push(porClave.get(k)); }
+        const g = porClave.get(k); g.cantidad++; g.indices.push(idx);
+      });
+      return grupos;
+    }
+
     function renderComandas() {
       const grid = document.getElementById('grid-comandas');
       // Filtramos cualquier pedido cancelado o entregado para que desaparezcan de la pantalla
@@ -128,9 +145,9 @@
               </div>
 
               <div class="p-3 space-y-3">
-                ${(p.items || []).map(it => `
+                ${agruparItems(p.items).map(({ it, cantidad }) => `
                   <div class="border-b border-stone-800/60 pb-3">
-                    <div class="font-black text-lg text-yellow-400">1x ${it.nombre}</div>
+                    <div class="font-black text-lg text-yellow-400">${cantidad}x ${it.nombre}</div>
                     
                     ${it.extras && it.extras.length ? `
                       <div class="mt-1.5 p-2 bg-yellow-400/10 border-l-4 border-yellow-400 rounded-r-xl">
