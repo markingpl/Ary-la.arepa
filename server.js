@@ -518,6 +518,27 @@ app.post('/api/pedidos', (req, res) => {
       if (esLocalOMesa && !abiertoMesa) return res.status(400).json({ ok: false, error: '⛔ La cocina ya cerró la atención en mesa y recoger por hoy (hasta 9:45 PM).', fueraDeHorario: true });
     }
 
+    // Pedidos del POS: el total se recalcula aquí (subtotal - descuento) para que no
+    // quede un total que no cuadre con los productos
+    if (esPOS && Array.isArray(pedidoData.items)) {
+      const subtotal = pedidoData.items.reduce((a, it) => a + Math.max(0, Number(it.precio) || 0), 0);
+      const envio = Math.max(0, Number(pedidoData.costoEnvio) || 0);
+      pedidoData.subtotal = subtotal;
+      if (String(pedidoData.metodoPago || '').includes('Pauta')) {
+        pedidoData.descuento = subtotal + envio;
+        pedidoData.total = 0;
+      } else {
+        pedidoData.descuento = Math.min(subtotal + envio, Math.max(0, Math.round(Number(pedidoData.descuento) || 0)));
+        pedidoData.total = subtotal + envio - pedidoData.descuento;
+      }
+      if (!pedidoData.descuento) { delete pedidoData.cupon; delete pedidoData.descuentoDetalle; }
+    }
+    // Cupón usado: se cuenta en el admin (Cupones & Puntos VIP)
+    if (pedidoData.cupon) {
+      const cup = (DB.cupones || []).find(c => String(c.codigo).toUpperCase() === String(pedidoData.cupon).toUpperCase());
+      if (cup) { cup.usos = (Number(cup.usos) || 0) + 1; guardarDB('cupones'); }
+    }
+
     // Pago dividido: validar que las partes sumen el total
     const div = Pagos.normalizar(pedidoData.pagos, pedidoData.total);
     if (div.error) return res.status(400).json({ ok: false, error: div.error });
@@ -547,7 +568,7 @@ app.put('/api/pedidos/:id', (req, res) => {
   const pedido = DB.pedidos.find(p => p.id === req.params.id);
   if (!pedido) return res.status(404).json({ ok: false, error: 'Pedido no encontrado' });
 
-  const { metodoPago, items, notaGeneral, pagos } = req.body || {};
+  const { metodoPago, items, notaGeneral, pagos, descuento, descuentoDetalle } = req.body || {};
   if (items !== undefined && (!Array.isArray(items) || items.length === 0)) {
     return res.status(400).json({ ok: false, error: 'El pedido debe tener al menos un producto' });
   }
@@ -557,7 +578,8 @@ app.put('/api/pedidos/:id', (req, res) => {
   if (Array.isArray(pagos)) {
     const subtotalNuevo = (Array.isArray(items) ? items : (pedido.items || [])).reduce((a, b) => a + Math.max(0, Number(b.precio) || 0), 0);
     const envio = Number(pedido.costoEnvio) || 0;
-    const descuentoNuevo = String(pedido.metodoPago).includes('Pauta') ? 0 : Math.min(Number(pedido.descuento) || 0, subtotalNuevo + envio);
+    const descuentoBase = typeof descuento === 'number' ? descuento : (String(pedido.metodoPago).includes('Pauta') ? 0 : Number(pedido.descuento) || 0);
+    const descuentoNuevo = Math.min(Math.max(0, descuentoBase), subtotalNuevo + envio);
     const div = Pagos.normalizar(pagos, Math.max(0, subtotalNuevo + envio - descuentoNuevo));
     if (div.error) return res.status(400).json({ ok: false, error: div.error });
     pagosNuevos = div.pagos;
@@ -598,6 +620,11 @@ app.put('/api/pedidos/:id', (req, res) => {
     pedido.total = 0;
   } else {
     if (eraPauta) pedido.descuento = 0; // ya no es cortesía: se cobra completo
+    if (typeof descuento === 'number') {
+      pedido.descuento = Math.max(0, Math.round(descuento));
+      if (typeof descuentoDetalle === 'string') pedido.descuentoDetalle = descuentoDetalle.slice(0, 80);
+      if (!pedido.descuento) { delete pedido.descuentoDetalle; delete pedido.cupon; }
+    }
     pedido.descuento = Math.min(Number(pedido.descuento) || 0, pedido.subtotal + envio);
     pedido.total = Math.max(0, pedido.subtotal + envio - pedido.descuento);
   }
@@ -627,9 +654,10 @@ app.put('/api/pedidos/:id', (req, res) => {
 
   pedido.editado = { fecha: new Date().toISOString(), por: (req.body && req.body.editadoPor) || 'Admin' };
   guardarPedido(pedido);
+  const cierreActualizado = recalcularCierreDe(pedido);
 
   io.emit('estado-actualizado', { id: pedido.id, nuevoEstado: pedido.estado, pedido });
-  res.json({ ok: true, pedido });
+  res.json({ ok: true, pedido, cierreActualizado });
 });
 
 // Endpoint redundante de cancelación segura (REST)
@@ -983,13 +1011,27 @@ function clasificarPago(metodo) {
   return 'efectivo';
 }
 
+// Un pedido de un turno ya cerrado cambió (ej. su forma de pago): se recalcula ese
+// cierre de caja para que cuadre. Solo cierres hechos en este programa (no importados).
+function recalcularCierreDe(pedido) {
+  if (!pedido || !pedido.turnoId || (DB.turnoActual && DB.turnoActual.id === pedido.turnoId)) return false;
+  const cierre = (DB.historialTurnos || []).find(c => c && c.id === pedido.turnoId);
+  if (!cierre || !String(cierre.id).startsWith('TURNO-') || !cierre.aperturaTs) return false;
+  Object.assign(cierre, calcularResumenTurno(cierre), {
+    corregido: { fecha: new Date().toISOString(), pedido: pedido.numero, por: (pedido.editado && pedido.editado.por) || '' }
+  });
+  guardarDB('historialTurnos');
+  return true;
+}
+
 function calcularResumenTurno(turno) {
   // Un pedido pertenece al turno si tiene su id; los pedidos sin turno
   // (p. ej. recuperados de la nube) se asignan por hora de apertura.
   const pedidosTurno = (DB.pedidos || []).filter(p => {
     if (!p || p.estado === 'CANCELADO') return false;
     if (p.turnoId) return p.turnoId === turno.id;
-    return Boolean(turno.aperturaTs) && Number(p.timestamp) >= turno.aperturaTs;
+    return Boolean(turno.aperturaTs) && Number(p.timestamp) >= turno.aperturaTs &&
+      (!turno.cierreTs || Number(p.timestamp) < turno.cierreTs);
   });
 
   const r = { efectivo: 0, digital: 0, rappi: 0, pauta: 0 };

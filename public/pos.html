@@ -175,6 +175,45 @@
   </div>
 
   <!-- ========================================== -->
+  <!-- MODAL: CAMBIAR FORMA DE PAGO               -->
+  <!-- ========================================== -->
+  <div id="modal-cambio-pago" class="fixed inset-0 z-[60] bg-black/90 hidden flex items-center justify-center p-4">
+    <div class="bg-stone-900 border-2 border-emerald-500 rounded-3xl p-5 max-w-md w-full space-y-3 shadow-2xl text-xs">
+      <div class="flex justify-between items-center border-b border-stone-800 pb-2">
+        <h3 class="text-base font-black text-emerald-400 uppercase flex items-center gap-2">
+          <i class="fa-solid fa-money-bill-transfer"></i> Cambiar forma de pago
+        </h3>
+        <button onclick="cerrarCambioPagoPOS()" class="text-stone-400 hover:text-white font-bold text-lg">✕</button>
+      </div>
+      <div class="flex justify-between items-center bg-neutral-950 border border-stone-800 rounded-2xl p-3">
+        <div>
+          <div class="font-black text-white text-sm">Pedido <span id="cp-numero"></span></div>
+          <div class="text-stone-400">Ahora: <span id="cp-actual" class="font-bold text-stone-200"></span></div>
+        </div>
+        <div id="cp-total" class="text-xl font-black text-yellow-400"></div>
+      </div>
+      <div id="cp-aviso-pauta" class="hidden text-amber-300 font-bold">Era una pauta ($0): al cambiarla se cobra el valor completo.</div>
+      <div class="grid grid-cols-3 gap-1.5 font-bold text-[13px]">
+        <button onclick="elegirCambioPagoPOS('Efectivo')" id="cp-btn-Efectivo" class="py-2.5 rounded-xl">Efectivo</button>
+        <button onclick="elegirCambioPagoPOS('Nequi / Bre-B')" id="cp-btn-Nequi" class="py-2.5 rounded-xl">Nequi/QR</button>
+        <button onclick="elegirCambioPagoPOS('Dividido')" id="cp-btn-Dividido" class="py-2.5 rounded-xl">Mitad y mitad</button>
+      </div>
+      <div id="cp-dividido" class="hidden bg-neutral-950 border border-stone-800 rounded-2xl p-3 space-y-2">
+        <label class="flex items-center justify-between gap-2"><span class="font-bold text-stone-300">Efectivo</span>
+          <input id="cp-efectivo" type="text" inputmode="numeric" oninput="formatearCampoPesos(this); completarCambioPagoPOS('efectivo')" class="w-32 bg-neutral-800 border border-stone-700 px-2 py-1.5 rounded-lg text-white font-black text-right"></label>
+        <label class="flex items-center justify-between gap-2"><span class="font-bold text-stone-300">Nequi / QR</span>
+          <input id="cp-nequi" type="text" inputmode="numeric" oninput="formatearCampoPesos(this); completarCambioPagoPOS('nequi')" class="w-32 bg-neutral-800 border border-stone-700 px-2 py-1.5 rounded-lg text-white font-black text-right"></label>
+        <div id="cp-estado" class="text-center font-bold"></div>
+      </div>
+      <p id="cp-aviso-cierre" class="hidden text-sky-300 text-[12px] font-bold">Este pedido es de un turno ya cerrado: su cierre de caja se recalcula al guardar.</p>
+      <div class="flex gap-2">
+        <button onclick="cerrarCambioPagoPOS()" class="px-4 bg-neutral-800 hover:bg-neutral-700 text-stone-300 rounded-xl font-bold">Cancelar</button>
+        <button onclick="guardarCambioPagoPOS()" id="cp-guardar" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-black py-3 rounded-xl font-black text-xs uppercase disabled:opacity-40 disabled:cursor-not-allowed">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
   <!-- MODAL: HISTORIAL DE PEDIDOS                -->
   <!-- ========================================== -->
   <div id="modal-historial-pos" class="fixed inset-0 z-50 bg-black/90 hidden flex items-center justify-center p-4">
@@ -368,6 +407,20 @@
 
         <div class="space-y-1 text-xs">
           <div class="flex justify-between text-stone-400"><span>Subtotal:</span><span id="pos-subtotal">$0</span></div>
+
+          <!-- Descuento: cupón del admin, valor en pesos o porcentaje -->
+          <div id="pos-descuento-aplicado" class="hidden flex justify-between items-center text-green-400 font-bold">
+            <span id="pos-descuento-etiqueta">Descuento</span>
+            <span class="flex items-center gap-1.5"><span id="pos-descuento">-$0</span>
+              <button onclick="quitarDescuentoPOS()" class="text-red-400 hover:text-red-300 font-black px-1" title="Quitar descuento">✕</button></span>
+          </div>
+          <div id="pos-descuento-form" class="flex gap-1">
+            <input id="pos-descuento-input" type="text" autocomplete="off" placeholder="Cupón, $ o %" onkeydown="if(event.key==='Enter')aplicarDescuentoPOS('auto')" class="flex-1 min-w-0 bg-neutral-950 border border-stone-700 px-2 py-1.5 rounded-lg text-white font-bold uppercase">
+            <button onclick="aplicarDescuentoPOS('cupon')" class="px-2 rounded-lg bg-neutral-800 border border-stone-700 text-stone-200 font-bold hover:bg-neutral-700" title="Aplicar código de cupón">Cupón</button>
+            <button onclick="aplicarDescuentoPOS('valor')" class="px-2.5 rounded-lg bg-neutral-800 border border-stone-700 text-stone-200 font-black hover:bg-neutral-700" title="Descontar un valor en pesos">$</button>
+            <button onclick="aplicarDescuentoPOS('porcentaje')" class="px-2.5 rounded-lg bg-neutral-800 border border-stone-700 text-stone-200 font-black hover:bg-neutral-700" title="Descontar un porcentaje">%</button>
+          </div>
+          <p id="pos-descuento-msg" class="hidden text-[12px] font-bold"></p>
           <div class="flex justify-between font-black text-white text-base pt-1 border-t border-stone-800">
             <span>Total a Cobrar:</span>
             <span id="pos-total" class="text-yellow-400 text-lg">$0</span>
@@ -456,6 +509,10 @@
       <div class="flex justify-between">
         <span>Subtotal:</span>
         <span id="ticket-subtotal">$0</span>
+      </div>
+      <div id="ticket-box-descuento" class="flex justify-between" style="display:none">
+        <span id="ticket-lbl-descuento">Descuento:</span>
+        <span id="ticket-descuento"></span>
       </div>
       <div class="flex justify-between font-black text-sm pt-1 border-t border-dotted border-black">
         <span>TOTAL PAGADO:</span>
@@ -963,17 +1020,95 @@
       calcularTotalesPOS();
     }
 
+    // ==========================================
+    // DESCUENTOS: cupón, valor en pesos o porcentaje
+    // ==========================================
+    let descuentoPOS = null; // { tipo: 'cupon'|'valor'|'porcentaje', valor, codigo, cuponTipo, detalle }
+
+    function montoDescuentoPOS(subtotal) {
+      const d = descuentoPOS;
+      if (!d || metodoPagoActual === 'Pauta') return 0;
+      const porcentaje = d.tipo === 'porcentaje' || (d.tipo === 'cupon' && d.cuponTipo === 'PORCENTAJE');
+      const monto = porcentaje ? Math.round(subtotal * d.valor / 100) : Number(d.valor) || 0;
+      return Math.max(0, Math.min(subtotal, monto));
+    }
+
+    function textoDescuentoPOS() {
+      const d = descuentoPOS;
+      if (!d) return '';
+      if (d.detalle) return d.detalle;
+      if (d.tipo === 'cupon') return `Cupón ${d.codigo}${d.cuponTipo === 'PORCENTAJE' ? ` (${d.valor}%)` : ''}`;
+      if (d.tipo === 'porcentaje') return `Descuento ${d.valor}%`;
+      return 'Descuento';
+    }
+
+    function mensajeDescuentoPOS(texto, ok) {
+      const m = document.getElementById('pos-descuento-msg');
+      m.className = `text-[12px] font-bold ${ok ? 'text-green-400' : 'text-red-400'}`;
+      m.innerText = texto;
+      m.classList.toggle('hidden', !texto);
+    }
+
+    async function aplicarDescuentoPOS(tipo) {
+      const input = document.getElementById('pos-descuento-input');
+      const texto = input.value.trim();
+      if (!texto) return mensajeDescuentoPOS('Escribe un código de cupón, un valor o un porcentaje.', false);
+      if (!carritoPOS.length) return mensajeDescuentoPOS('Primero agrega productos a la orden.', false);
+      if (metodoPagoActual === 'Pauta') return mensajeDescuentoPOS('Una pauta ya va en $0: no lleva descuento.', false);
+      const subtotal = carritoPOS.reduce((a, b) => a + b.precio, 0);
+
+      // "auto" (Enter): 15% -> porcentaje, solo números -> pesos, letras -> cupón
+      if (tipo === 'auto') tipo = /%\s*$/.test(texto) ? 'porcentaje' : /^[\d.,$\s]+$/.test(texto) ? 'valor' : 'cupon';
+
+      if (tipo === 'cupon') {
+        try {
+          const r = await fetch('/api/cupones/validar', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ codigo: texto, subtotal })
+          }).then(r => r.json());
+          if (!r.ok || !r.cupon) return mensajeDescuentoPOS(`✕ ${r.error || 'Cupón no válido'}`, false);
+          descuentoPOS = { tipo: 'cupon', codigo: r.cupon.codigo, valor: Number(r.cupon.valor) || 0, cuponTipo: r.cupon.tipo };
+        } catch (e) {
+          return mensajeDescuentoPOS('No se pudo validar el cupón. Revisa la conexión.', false);
+        }
+      } else if (tipo === 'porcentaje') {
+        const n = Number(texto.replace(/[^\d.,]/g, '').replace(',', '.'));
+        if (!(n > 0 && n <= 100)) return mensajeDescuentoPOS('El porcentaje debe estar entre 1 y 100.', false);
+        descuentoPOS = { tipo: 'porcentaje', valor: n };
+      } else {
+        const n = leerPesos(texto);
+        if (!(n > 0)) return mensajeDescuentoPOS('Escribe un valor en pesos mayor a cero.', false);
+        if (n > subtotal) return mensajeDescuentoPOS(`El descuento no puede ser mayor al subtotal (${fmtPesos(subtotal)}).`, false);
+        descuentoPOS = { tipo: 'valor', valor: n };
+      }
+      input.value = '';
+      mensajeDescuentoPOS('', true);
+      calcularTotalesPOS();
+    }
+
+    function quitarDescuentoPOS() {
+      descuentoPOS = null;
+      mensajeDescuentoPOS('', true);
+      calcularTotalesPOS();
+    }
+
     function totalActualPOS() {
       const subtotal = carritoPOS.reduce((a, b) => a + b.precio, 0);
-      return metodoPagoActual === 'Pauta' ? 0 : subtotal;
+      return metodoPagoActual === 'Pauta' ? 0 : subtotal - montoDescuentoPOS(subtotal);
     }
 
     function calcularTotalesPOS() {
       const subtotal = carritoPOS.reduce((a, b) => a + b.precio, 0);
       const total = totalActualPOS();
+      const descuento = montoDescuentoPOS(subtotal);
 
       document.getElementById('pos-subtotal').innerText = `$${subtotal.toLocaleString()}`;
       document.getElementById('pos-total').innerText = `$${total.toLocaleString()}`;
+      const conDescuento = Boolean(descuentoPOS) && metodoPagoActual !== 'Pauta';
+      document.getElementById('pos-descuento-aplicado').classList.toggle('hidden', !conDescuento);
+      document.getElementById('pos-descuento-form').classList.toggle('hidden', conDescuento || metodoPagoActual === 'Pauta');
+      document.getElementById('pos-descuento-etiqueta').innerText = textoDescuentoPOS();
+      document.getElementById('pos-descuento').innerText = `-$${descuento.toLocaleString()}`;
       actualizarCambioPOS();
       pintarResumenDivididoPOS();
     }
@@ -1176,7 +1311,7 @@
 
       const subtotal = carritoPOS.reduce((a, b) => a + b.precio, 0);
       const envio = 0; // Sin cobro adicional de domicilio en caja
-      const total = metodoPagoActual === 'Pauta' ? 0 : subtotal;
+      const total = totalActualPOS(); // ya descuenta el cupón o descuento aplicado
       const notaGeneral = document.getElementById('pos-nota-general').value.trim();
 
       // Validar el pago
@@ -1201,7 +1336,9 @@
         metodoPago: metodoPagoActual,
         subtotal,
         costoEnvio: envio,
-        descuento: metodoPagoActual === 'Pauta' ? subtotal : 0,
+        descuento: metodoPagoActual === 'Pauta' ? subtotal : montoDescuentoPOS(subtotal),
+        ...(montoDescuentoPOS(subtotal) ? { descuentoDetalle: textoDescuentoPOS() } : {}),
+        ...(descuentoPOS && descuentoPOS.tipo === 'cupon' && montoDescuentoPOS(subtotal) ? { cupon: descuentoPOS.codigo } : {}),
         total,
         cajero: usuarioActivo ? usuarioActivo.nombre : 'Caja Principal',
         origen: 'POS',
@@ -1222,7 +1359,7 @@
         if (data.ok) {
           // Imprimir Tirilla Térmica con Logo de Mascota después del Nombre
           const guardado = data.pedido || {};
-          imprimirTirillaTermica({ ...payload, metodoPago: guardado.metodoPago || payload.metodoPago, pagos: guardado.pagos, pagaCon: guardado.pagaCon, cambio: guardado.cambio, numero: data.numero, id: data.id, fecha: new Date().toLocaleDateString('es-CO'), hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+          imprimirTirillaTermica({ ...payload, subtotal: guardado.subtotal != null ? guardado.subtotal : payload.subtotal, descuento: guardado.descuento != null ? guardado.descuento : payload.descuento, total: guardado.total != null ? guardado.total : payload.total, metodoPago: guardado.metodoPago || payload.metodoPago, pagos: guardado.pagos, pagaCon: guardado.pagaCon, cambio: guardado.cambio, numero: data.numero, id: data.id, fecha: new Date().toLocaleDateString('es-CO'), hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
 
           // Limpiar orden
           vaciarCarritoPOS();
@@ -1231,6 +1368,8 @@
           document.getElementById('input-direccion-pos').value = '';
           document.getElementById('pos-nota-general').value = '';
           document.getElementById('pos-paga-con').value = '';
+          descuentoPOS = null;
+          mensajeDescuentoPOS('', true);
           setMetodoPagoPOS('Efectivo');
         } else {
           alert(data.error || 'No se pudo crear la orden.');
@@ -1248,6 +1387,105 @@
     // Solo pedidos del turno abierto: los de turnos cerrados ya están en un cierre de caja
     // (esos se corrigen desde el admin).
     let pedidoEnEdicionPOS = null;
+
+    // ---------- Cambiar solo la forma de pago (pedidos de hoy, aunque el turno esté cerrado) ----------
+    let cambioPagoPOS = null; // { pedido, metodo, total }
+
+    function puedeCambiarPagoPOS(p) {
+      if (!p || p.estado === 'CANCELADO') return false;
+      if (String(p.modalidad || '').toLowerCase().includes('rappi')) return false; // lo paga la plataforma
+      const inicioHoy = new Date(); inicioHoy.setHours(0, 0, 0, 0);
+      return Number(p.timestamp) >= inicioHoy.getTime();
+    }
+
+    function abrirCambioPagoPOS(id) {
+      const p = (pedidosHistorialPOS || []).find(x => x.id === id);
+      if (!puedeCambiarPagoPOS(p)) return;
+      const eraPauta = String(p.metodoPago || '').includes('Pauta');
+      const total = eraPauta ? (Number(p.subtotal) || 0) + (Number(p.costoEnvio) || 0) : Number(p.total) || 0;
+      cambioPagoPOS = { pedido: p, metodo: null, total };
+      document.getElementById('cp-numero').innerText = p.numero;
+      document.getElementById('cp-actual').innerText = p.metodoPago || '-';
+      document.getElementById('cp-total').innerText = fmtPesos(total);
+      document.getElementById('cp-aviso-pauta').classList.toggle('hidden', !eraPauta);
+      document.getElementById('cp-aviso-cierre').classList.toggle('hidden', !(p.turnoId && (!turnoActual || p.turnoId !== turnoActual.id)));
+      document.getElementById('cp-efectivo').value = '';
+      document.getElementById('cp-nequi').value = '';
+      elegirCambioPagoPOS(null);
+      document.getElementById('modal-cambio-pago').classList.remove('hidden');
+    }
+
+    function cerrarCambioPagoPOS() {
+      document.getElementById('modal-cambio-pago').classList.add('hidden');
+      cambioPagoPOS = null;
+    }
+
+    function elegirCambioPagoPOS(metodo) {
+      if (!cambioPagoPOS) return;
+      cambioPagoPOS.metodo = metodo;
+      ['Efectivo', 'Nequi', 'Dividido'].forEach(m => {
+        const activo = metodo && (m === metodo || (m === 'Nequi' && metodo.includes('Nequi')));
+        document.getElementById(`cp-btn-${m}`).className = 'py-2.5 rounded-xl ' + (activo ? 'bg-emerald-400 text-black' : 'bg-neutral-800 border border-stone-700 text-stone-300');
+      });
+      document.getElementById('cp-dividido').classList.toggle('hidden', metodo !== 'Dividido');
+      if (metodo === 'Dividido' && !document.getElementById('cp-efectivo').value) {
+        const mitad = Math.round(cambioPagoPOS.total / 2 / 100) * 100;
+        document.getElementById('cp-efectivo').value = mitad.toLocaleString('es-CO');
+        completarCambioPagoPOS('efectivo');
+      }
+      validarCambioPagoPOS();
+    }
+
+    // Al escribir una parte, la otra se completa con lo que falta
+    function completarCambioPagoPOS(cual) {
+      const total = cambioPagoPOS ? cambioPagoPOS.total : 0;
+      const ef = document.getElementById('cp-efectivo'), nq = document.getElementById('cp-nequi');
+      const otro = cual === 'efectivo' ? nq : ef;
+      const resto = Math.max(0, total - leerPesos((cual === 'efectivo' ? ef : nq).value));
+      otro.value = resto ? resto.toLocaleString('es-CO') : '';
+      validarCambioPagoPOS();
+    }
+
+    function validarCambioPagoPOS() {
+      const c = cambioPagoPOS;
+      let ok = Boolean(c && c.metodo);
+      if (c && c.metodo === 'Dividido') {
+        const ef = leerPesos(document.getElementById('cp-efectivo').value);
+        const nq = leerPesos(document.getElementById('cp-nequi').value);
+        const bien = ef > 0 && nq > 0 && ef + nq === c.total;
+        document.getElementById('cp-estado').innerHTML = bien
+          ? '<span class="text-green-400">✓ Suma el total</span>'
+          : `<span class="text-red-400">Las dos partes deben ser mayores a $0 y sumar ${fmtPesos(c.total)}</span>`;
+        ok = bien;
+      }
+      document.getElementById('cp-guardar').disabled = !ok;
+    }
+
+    async function guardarCambioPagoPOS() {
+      const c = cambioPagoPOS;
+      if (!c || document.getElementById('cp-guardar').disabled) return;
+      const body = { editadoPor: usuarioActivo ? usuarioActivo.nombre : 'Caja' };
+      if (c.metodo === 'Dividido') {
+        body.pagos = [
+          { metodo: 'Efectivo', monto: leerPesos(document.getElementById('cp-efectivo').value) },
+          { metodo: 'Nequi / Bre-B', monto: leerPesos(document.getElementById('cp-nequi').value) }
+        ];
+      } else {
+        body.metodoPago = c.metodo;
+        body.pagaCon = 0;
+      }
+      try {
+        const r = await fetch(`/api/pedidos/${encodeURIComponent(c.pedido.id)}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+        }).then(r => r.json());
+        if (!r.ok) return alert(r.error || 'No se pudo cambiar la forma de pago.');
+        cerrarCambioPagoPOS();
+        await cargarHistorialPOS();
+        if (r.cierreActualizado) alert(`✓ Forma de pago cambiada. El cierre de caja de ese turno se actualizó: ${r.pedido.metodoPago}.`);
+      } catch (e) {
+        alert('Error guardando el cambio. Revisa la conexión.');
+      }
+    }
 
     function puedeEditarPOS(p) {
       return p && p.estado !== 'CANCELADO' && turnoActual && p.turnoId === turnoActual.id;
@@ -1284,6 +1522,8 @@
       document.getElementById('input-direccion-pos').value = '';
       document.getElementById('pos-nota-general').value = '';
       document.getElementById('pos-paga-con').value = '';
+      descuentoPOS = null;
+      mensajeDescuentoPOS('', true);
       setMetodoPagoPOS('Efectivo');
     }
 
@@ -1313,6 +1553,9 @@
       document.getElementById('pos-cliente-nombre').value = c.nombre && c.nombre !== 'Consumidor Final' ? c.nombre : '';
       document.getElementById('pos-cliente-tel').value = c.celular || '';
       document.getElementById('pos-nota-general').value = p.notaGeneral || '';
+      descuentoPOS = (Number(p.descuento) > 0 && !String(p.metodoPago || '').includes('Pauta'))
+        ? { tipo: 'valor', valor: Number(p.descuento), detalle: p.descuentoDetalle || 'Descuento' }
+        : null;
 
       // Forma de pago
       const partes = desglosePedidoPOS(p);
@@ -1345,9 +1588,12 @@
     }
 
     async function guardarEdicionPOS(pagaCon) {
+      const subtotalEd = carritoPOS.reduce((a, b) => a + b.precio, 0);
       const body = {
         items: carritoPOS,
         notaGeneral: document.getElementById('pos-nota-general').value.trim(),
+        descuento: montoDescuentoPOS(subtotalEd),
+        descuentoDetalle: textoDescuentoPOS(),
         editadoPor: usuarioActivo ? usuarioActivo.nombre : 'Caja'
       };
       if (metodoPagoActual === 'Dividido') body.pagos = pagosDivididos;
@@ -1477,6 +1723,9 @@
               <div class="font-black text-white text-sm ${cancelado ? 'line-through' : ''}">$${(Number(p.total) || 0).toLocaleString('es-CO')}</div>
               <div class="text-stone-400 text-[12px]">${escHTML(p.metodoPago)}</div>
               <div class="flex gap-1 justify-end mt-1">
+                ${puedeCambiarPagoPOS(p) ? `<button onclick="abrirCambioPagoPOS('${escHTML(p.id)}')" class="bg-emerald-700 hover:bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-bold text-[13px]" title="Cambiar forma de pago">
+                  <i class="fa-solid fa-money-bill-transfer"></i> Pago
+                </button>` : ''}
                 ${puedeEditarPOS(p) ? `<button onclick="editarPedidoPOS('${escHTML(p.id)}')" class="bg-sky-700 hover:bg-sky-600 text-white px-2.5 py-1 rounded-lg font-bold text-[13px]">
                   <i class="fa-solid fa-pen"></i> Editar
                 </button>` : ''}
@@ -1541,6 +1790,10 @@
       document.getElementById('ticket-pagos-detalle').innerHTML = detalle;
 
       document.getElementById('ticket-subtotal').innerText = `$${p.subtotal.toLocaleString()}`;
+      const hayDescuento = Number(p.descuento) > 0 && !String(p.metodoPago || '').includes('Pauta');
+      document.getElementById('ticket-box-descuento').style.display = hayDescuento ? '' : 'none';
+      document.getElementById('ticket-lbl-descuento').innerText = (p.descuentoDetalle || 'Descuento') + ':';
+      document.getElementById('ticket-descuento').innerText = hayDescuento ? `-$${Number(p.descuento).toLocaleString()}` : '';
       document.getElementById('ticket-total').innerText = `$${p.total.toLocaleString()}`;
       document.getElementById('ticket-nota-general').innerText = p.notaGeneral || '';
       document.getElementById('ticket-box-nota').style.display = p.notaGeneral ? '' : 'none';
