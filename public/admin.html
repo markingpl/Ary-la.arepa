@@ -184,6 +184,11 @@
             <div class="text-xs text-stone-400 font-bold uppercase">Facturación del Período</div>
             <div class="text-2xl font-black text-green-400 mt-2" id="kpi-total">$0</div>
             <div class="text-[12px] text-stone-500 mt-1" id="kpi-pedidos-count">0 pedidos</div>
+            <div class="text-[12px] text-orange-300 mt-1 hidden" id="kpi-comision-rappi"></div>
+            <label class="flex items-center gap-1.5 mt-2 text-[12px] text-stone-400" title="Porcentaje que cobra Rappi por pedido. Aplica a los pedidos nuevos.">
+              Comisión Rappi:
+              <input type="number" id="input-comision-rappi" min="0" max="100" step="0.5" onchange="guardarComisionRappi(this.value)" class="w-16 bg-neutral-800 border border-stone-700 px-1.5 py-0.5 rounded text-white font-bold text-right">%
+            </label>
           </div>
           <div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl">
             <div class="text-xs text-stone-400 font-bold uppercase">Arepa Más Vendida</div>
@@ -1439,7 +1444,7 @@
           <span>Vendido: <b class="text-green-400">${fmtDinero(validos.reduce((a, p) => a + (Number(p.total) || 0), 0))}</b></span>
           <span>Efectivo: <b class="text-white">${fmtDinero(m.efectivo)}</b></span>
           <span>Nequi / Digital: <b class="text-white">${fmtDinero(m.digital)}</b></span>
-          ${m.rappi ? `<span>Rappi: <b class="text-white">${fmtDinero(m.rappi)}</b></span>` : ''}
+          ${m.rappi ? `<span>Rappi: <b class="text-white">${fmtDinero(m.rappi)}</b> <span class="text-orange-300">(neto ${fmtDinero(m.rappi - validos.reduce((a, p) => a + comisionRappiDe(p), 0))})</span></span>` : ''}
           <span>Cancelados: <b class="text-red-400">${delDia.length - validos.length}</b></span>`;
         cajaResumen.classList.remove('hidden');
       } else {
@@ -1866,7 +1871,7 @@
         kpi('Turnos cerrados', lista.length, 'text-white', dia ? textoDia(dia) : 'Todos los días') +
         kpi('Total vendido', fmtDinero(sumar('totalVentas')), 'text-green-400', `${sumar('totalPedidos')} pedidos`) +
         kpi('Efectivo', fmtDinero(sumar('ventasEfectivo')), 'text-yellow-400', `Base total ${fmtDinero(sumar('baseInicial'))}`) +
-        kpi('Nequi / Digital', fmtDinero(sumar('ventasDigital')), 'text-fuchsia-400', `Rappi ${fmtDinero(sumar('ventasRappi'))} · ${sumar('ventasPauta')} pautas`);
+        kpi('Nequi / Digital', fmtDinero(sumar('ventasDigital')), 'text-fuchsia-400', `Rappi ${fmtDinero(sumar('ventasRappi'))} (comisión -${fmtDinero(sumar('comisionRappi'))}) · ${sumar('ventasPauta')} pautas`);
 
       const cont = document.getElementById('contenedor-cierres');
       if (chartCierres) { chartCierres.destroy(); chartCierres = null; }
@@ -1906,10 +1911,10 @@
 
       if (modo === 'tabla') {
         cont.innerHTML = `<div class="bg-neutral-900 border border-stone-800 p-4 rounded-2xl">${htmlTablaDatos({
-          columnas: ['Fecha', 'Cajero', 'Apertura', 'Cierre', 'Base', 'Efectivo', 'Nequi / Digital', 'Rappi', 'Pautas', 'Pedidos', 'Total ventas', 'Efectivo esperado'],
-          tipos: ['txt', 'txt', 'txt', 'txt', 'dinero', 'dinero', 'dinero', 'dinero', 'num', 'num', 'dinero', 'dinero'],
-          filas: lista.map(c => [c.fecha || '-', c.cajero || '-', c.horaApertura || '-', c.horaCierre || '-', c.baseInicial, c.ventasEfectivo, c.ventasDigital, c.ventasRappi, c.ventasPauta || 0, c.totalPedidos || 0, c.totalVentas, c.totalEnCajaEsperado ?? c.totalCajaEsperado]),
-          total: [4, 5, 6, 7, 8, 9, 10, 11]
+          columnas: ['Fecha', 'Cajero', 'Apertura', 'Cierre', 'Base', 'Efectivo', 'Nequi / Digital', 'Rappi', 'Comisión Rappi', 'Pautas', 'Pedidos', 'Total ventas', 'Efectivo esperado'],
+          tipos: ['txt', 'txt', 'txt', 'txt', 'dinero', 'dinero', 'dinero', 'dinero', 'dinero', 'num', 'num', 'dinero', 'dinero'],
+          filas: lista.map(c => [c.fecha || '-', c.cajero || '-', c.horaApertura || '-', c.horaCierre || '-', c.baseInicial, c.ventasEfectivo, c.ventasDigital, c.ventasRappi, c.comisionRappi || 0, c.ventasPauta || 0, c.totalPedidos || 0, c.totalVentas, c.totalEnCajaEsperado ?? c.totalCajaEsperado]),
+          total: [4, 5, 6, 7, 8, 9, 10, 11, 12]
         }).replace('max-h-80', 'max-h-[65vh]')}</div>`;
         return;
       }
@@ -1932,7 +1937,7 @@
             ${dato('Base', fmtDinero(c.baseInicial))}
             ${dato('Efectivo', fmtDinero(c.ventasEfectivo), 'text-yellow-400')}
             ${dato('Nequi / Digital', fmtDinero(c.ventasDigital), 'text-fuchsia-400')}
-            ${dato('Rappi', fmtDinero(c.ventasRappi), 'text-orange-400')}
+            ${dato('Rappi', fmtDinero(c.ventasRappi) + (c.comisionRappi ? ` (neto ${fmtDinero(c.ventasRappiNeto ?? (c.ventasRappi - c.comisionRappi))})` : ''), 'text-orange-400')}
             ${dato('Pautas', c.ventasPauta || 0)}
             ${dato('Pedidos', c.totalPedidos || 0)}
             ${dato('Efectivo esperado', fmtDinero(c.totalEnCajaEsperado ?? c.totalCajaEsperado), 'text-green-400')}
@@ -1978,9 +1983,32 @@
       renderGraficas();
     }
 
+    // Comisión que se queda Rappi de un pedido (guardada en el pedido; si no, con el % actual)
+    function comisionRappiDe(p) {
+      if (!String(p.modalidad || '').toLowerCase().includes('rappi') || String(p.metodoPago || '').includes('Pauta')) return 0;
+      if (Number.isFinite(Number(p.comisionRappi))) return Number(p.comisionRappi);
+      const pct = Number(DB_LOCAL && DB_LOCAL.info && DB_LOCAL.info.comisionRappi);
+      return Math.round((Number(p.total) || 0) * (Number.isFinite(pct) ? pct : 20) / 100);
+    }
+
+    async function guardarComisionRappi(valor) {
+      const r = await fetch('/api/admin/comision-rappi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pct: Number(valor) }) }).then(r => r.json()).catch(() => ({}));
+      if (!r.ok) return alert(r.error || 'No se pudo guardar la comisión de Rappi.');
+      if (DB_LOCAL && DB_LOCAL.info) DB_LOCAL.info.comisionRappi = r.comisionRappi;
+      alert(`✓ Comisión de Rappi: ${r.comisionRappi}%. Se aplica a los pedidos de Rappi nuevos.`);
+      renderKPIs();
+    }
+
     function renderKPIs() {
-      const total = pedidosFiltrados.reduce((a,b)=>a+(b.total||0),0);
+      // Facturación = lo vendido menos lo que se queda Rappi
+      const comision = pedidosFiltrados.reduce((a, p) => a + comisionRappiDe(p), 0);
+      const total = pedidosFiltrados.reduce((a,b)=>a+(b.total||0),0) - comision;
       document.getElementById('kpi-total').innerText = `$${total.toLocaleString()}`;
+      const lblCom = document.getElementById('kpi-comision-rappi');
+      lblCom.classList.toggle('hidden', !comision);
+      lblCom.innerText = `Ya descontada la comisión de Rappi: -$${comision.toLocaleString()}`;
+      const inp = document.getElementById('input-comision-rappi');
+      if (inp && document.activeElement !== inp) inp.value = (DB_LOCAL && DB_LOCAL.info && DB_LOCAL.info.comisionRappi != null) ? DB_LOCAL.info.comisionRappi : 20;
       document.getElementById('kpi-pedidos-count').innerText = `${pedidosFiltrados.length} comandas`;
 
       const conteoProds = {};

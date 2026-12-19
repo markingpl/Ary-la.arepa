@@ -68,6 +68,7 @@ const DB_DEFAULT = {
     horarioDomicilio: "4:00 PM a 9:30 PM",
     horarioMesa: "4:00 PM a 9:45 PM",
     numeroMesas: 8,
+    comisionRappi: 20, // % que cobra Rappi por cada pedido
     pinAdmin: "1234"
   },
   configPuntos: {
@@ -393,6 +394,28 @@ function devolverInventarioCancelado(items, modalidad) {
   guardarDB('inventario');
 }
 
+// ---------- Comisión de Rappi ----------
+// Rappi se queda con un porcentaje (por defecto 20 %) de cada pedido. Cada pedido de
+// Rappi guarda el valor de la venta (total), la comisión y lo que le queda al negocio (neto).
+const pctComisionRappi = () => {
+  const n = Number(DB.info && DB.info.comisionRappi);
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : 20;
+};
+const esPedidoRappi = p => Boolean(p) && String(p.modalidad || '').toLowerCase().includes('rappi') && !/pauta/i.test(p.metodoPago || '');
+
+function aplicarComisionRappi(p) {
+  if (!esPedidoRappi(p)) { delete p.comisionRappi; delete p.comisionRappiPct; delete p.netoRappi; return; }
+  const pct = Number.isFinite(Number(p.comisionRappiPct)) ? Number(p.comisionRappiPct) : pctComisionRappi();
+  const total = Number(p.total) || 0;
+  p.comisionRappiPct = pct;
+  p.comisionRappi = Math.round(total * pct / 100);
+  p.netoRappi = total - p.comisionRappi;
+}
+
+// Para pedidos viejos que no la tienen guardada (o que vienen de la nube sin ese dato)
+const comisionRappiDe = p => !esPedidoRappi(p) ? 0
+  : (Number.isFinite(Number(p.comisionRappi)) ? Number(p.comisionRappi) : Math.round((Number(p.total) || 0) * pctComisionRappi() / 100));
+
 function registrarPedidoEnSistema(pedidoData) {
   try {
     if (!Array.isArray(DB.clientesFrecuentes)) DB.clientesFrecuentes = [];
@@ -446,6 +469,7 @@ function registrarPedidoEnSistema(pedidoData) {
       guardarDB('clientesFrecuentes');
     }
 
+    aplicarComisionRappi(nuevoPedido);
     DB.pedidos.unshift(nuevoPedido);
     guardarPedido(nuevoPedido);
 
@@ -586,16 +610,31 @@ app.put('/api/pedidos/:id', (req, res) => {
   }
 
   const cancelado = pedido.estado === 'CANCELADO';
-  if (Array.isArray(items)) {
+  // Cambio de tipo de pedido (ej. se registró como Rappi por error)
+  const modAnterior = pedido.modalidad;
+  const modNueva = (typeof req.body.modalidad === 'string' && req.body.modalidad.trim() && req.body.modalidad.trim() !== modAnterior)
+    ? req.body.modalidad.trim().slice(0, 40) : null;
+  if (Array.isArray(items) || modNueva) {
     // Ajustar inventario: devolver lo anterior y descontar lo nuevo
-    if (!cancelado) devolverInventarioCancelado(pedido.items || [], pedido.modalidad);
-    pedido.items = items.map(it => ({
-      id: it.id,
-      nombre: String(it.nombre || '').trim(),
-      precio: Math.max(0, Number(it.precio) || 0),
-      extras: Array.isArray(it.extras) ? it.extras : [],
-      notas: String(it.notas || '').trim()
-    }));
+    // (los empaques dependen del tipo de pedido)
+    if (!cancelado) devolverInventarioCancelado(pedido.items || [], modAnterior);
+    if (Array.isArray(items)) {
+      pedido.items = items.map(it => ({
+        id: it.id,
+        nombre: String(it.nombre || '').trim(),
+        precio: Math.max(0, Number(it.precio) || 0),
+        extras: Array.isArray(it.extras) ? it.extras : [],
+        notas: String(it.notas || '').trim()
+      }));
+    }
+    if (modNueva) {
+      pedido.modalidad = modNueva;
+      // En la caja, cliente.direccion y cliente.barrio repiten el tipo de pedido
+      if (pedido.cliente) {
+        if (pedido.cliente.direccion === modAnterior) pedido.cliente.direccion = modNueva;
+        if (pedido.cliente.barrio === modAnterior) pedido.cliente.barrio = modNueva;
+      }
+    }
     if (!cancelado) descontarInventarioPorPedido(pedido.items, pedido.modalidad);
   }
   const eraPauta = String(pedido.metodoPago || '').includes('Pauta');
@@ -652,6 +691,7 @@ app.put('/api/pedidos/:id', (req, res) => {
   }
   if (pedido.pagaCon) pedido.cambio = Math.max(0, pedido.pagaCon - pedido.total);
 
+  aplicarComisionRappi(pedido);
   pedido.editado = { fecha: new Date().toISOString(), por: (req.body && req.body.editadoPor) || 'Admin' };
   guardarPedido(pedido);
   const cierreActualizado = recalcularCierreDe(pedido);
@@ -845,6 +885,15 @@ app.post('/api/admin/restore', (req, res) => {
 });
 
 // Endpoints estándar de gestión
+// Porcentaje que cobra Rappi (solo para pedidos nuevos: los ya hechos guardan el suyo)
+app.post('/api/admin/comision-rappi', (req, res) => {
+  const pct = Number(req.body && req.body.pct);
+  if (!Number.isFinite(pct) || pct < 0 || pct > 100) return res.status(400).json({ ok: false, error: 'El porcentaje debe estar entre 0 y 100' });
+  DB.info = { ...(DB.info || {}), comisionRappi: Math.round(pct * 100) / 100 };
+  guardarDB('info');
+  res.json({ ok: true, comisionRappi: DB.info.comisionRappi });
+});
+
 app.post('/api/admin/config-puntos', (req, res) => {
   const { puntosPorArepa, puntosMinimosParaCanje, valorDescuentoCanje, activo } = req.body;
   DB.configPuntos = {
@@ -1034,9 +1083,12 @@ function calcularResumenTurno(turno) {
       (!turno.cierreTs || Number(p.timestamp) < turno.cierreTs);
   });
 
-  const r = { efectivo: 0, digital: 0, rappi: 0, pauta: 0 };
+  const r = { efectivo: 0, digital: 0, rappi: 0, pauta: 0, comisionRappi: 0 };
+  const pctsRappi = new Set();
   pedidosTurno.forEach(p => {
     if (clasificarPago(p.metodoPago) === 'pauta') { r.pauta += 1; return; }
+    r.comisionRappi += comisionRappiDe(p);
+    if (esPedidoRappi(p)) pctsRappi.add(Number.isFinite(Number(p.comisionRappiPct)) ? Number(p.comisionRappiPct) : pctComisionRappi());
     // Pagos divididos: cada parte suma en su forma de pago
     Pagos.desglose(p).forEach(parte => {
       const tipo = clasificarPago(parte.metodo);
@@ -1048,9 +1100,14 @@ function calcularResumenTurno(turno) {
   return {
     ventasEfectivo: r.efectivo,
     ventasDigital: r.digital,
-    ventasRappi: r.rappi,
+    ventasRappi: r.rappi,                       // lo que se vendió por Rappi
+    comisionRappi: r.comisionRappi,             // lo que se queda Rappi
+    ventasRappiNeto: r.rappi - r.comisionRappi, // lo que le queda al negocio
+    // El % solo si todos los pedidos de Rappi del turno usaron el mismo
+    comisionRappiPct: pctsRappi.size === 1 ? [...pctsRappi][0] : null,
     ventasPauta: r.pauta,
-    totalVentas: r.efectivo + r.digital + r.rappi,
+    totalVentasBruto: r.efectivo + r.digital + r.rappi,
+    totalVentas: r.efectivo + r.digital + r.rappi - r.comisionRappi, // ya sin la comisión de Rappi
     totalEnCajaEsperado: baseInicial + r.efectivo,
     totalCajaEsperado: baseInicial + r.efectivo,
     totalPedidos: pedidosTurno.length

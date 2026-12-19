@@ -193,11 +193,18 @@
         <div id="cp-total" class="text-xl font-black text-yellow-400"></div>
       </div>
       <div id="cp-aviso-pauta" class="hidden text-amber-300 font-bold">Era una pauta ($0): al cambiarla se cobra el valor completo.</div>
-      <div class="grid grid-cols-3 gap-1.5 font-bold text-[13px]">
+      <div class="grid grid-cols-4 gap-1.5 font-bold text-[13px]">
         <button onclick="elegirCambioPagoPOS('Efectivo')" id="cp-btn-Efectivo" class="py-2.5 rounded-xl">Efectivo</button>
         <button onclick="elegirCambioPagoPOS('Nequi / Bre-B')" id="cp-btn-Nequi" class="py-2.5 rounded-xl">Nequi/QR</button>
         <button onclick="elegirCambioPagoPOS('Dividido')" id="cp-btn-Dividido" class="py-2.5 rounded-xl">Mitad y mitad</button>
+        <button onclick="elegirCambioPagoPOS('Rappi')" id="cp-btn-Rappi" class="py-2.5 rounded-xl">Rappi</button>
       </div>
+      <!-- Pedido marcado como Rappi por error: qué tipo de pedido era en realidad -->
+      <div id="cp-tipo" class="hidden bg-orange-950/40 border border-orange-700 rounded-2xl p-3 space-y-1.5">
+        <div class="text-orange-300 font-bold">Este pedido está como <b>Rappi</b>. ¿Qué tipo de pedido era?</div>
+        <select id="cp-modalidad" class="w-full bg-neutral-800 border border-stone-700 p-2 rounded-lg text-white font-bold"></select>
+      </div>
+      <p id="cp-aviso-rappi" class="hidden text-orange-300 text-[12px] font-bold">Quedará como pedido de Rappi: lo paga la plataforma y no entra al efectivo de la caja.</p>
       <div id="cp-dividido" class="hidden bg-neutral-950 border border-stone-800 rounded-2xl p-3 space-y-2">
         <label class="flex items-center justify-between gap-2"><span class="font-bold text-stone-300">Efectivo</span>
           <input id="cp-efectivo" type="text" inputmode="numeric" oninput="formatearCampoPesos(this); completarCambioPagoPOS('efectivo')" class="w-32 bg-neutral-800 border border-stone-700 px-2 py-1.5 rounded-lg text-white font-black text-right"></label>
@@ -713,6 +720,8 @@
         <div class="flex justify-between text-emerald-400"><span>Ventas Efectivo:</span><span class="font-bold">+${fmt(r.ventasEfectivo)}</span></div>
         <div class="flex justify-between text-fuchsia-400"><span>Ventas QR / Nequi:</span><span class="font-bold">${fmt(r.ventasDigital)}</span></div>
         <div class="flex justify-between text-orange-400"><span>Ventas Rappi:</span><span class="font-bold">${fmt(r.ventasRappi)}</span></div>
+        ${r.ventasRappi ? `<div class="flex justify-between text-orange-300/80 pl-3"><span>− Comisión Rappi${r.comisionRappiPct != null ? ` (${r.comisionRappiPct}%)` : ''}:</span><span>-${fmt(r.comisionRappi)}</span></div>
+        <div class="flex justify-between text-orange-300 pl-3"><span>= Rappi neto:</span><span class="font-bold">${fmt(r.ventasRappiNeto)}</span></div>` : ''}
         <div class="flex justify-between text-purple-400"><span>Pautas Publicitarias:</span><span>${r.ventasPauta || 0} comandas</span></div>
         <div class="flex justify-between font-bold text-white border-t border-stone-800 pt-1"><span>TOTAL VENDIDO:</span><span>${fmt(r.totalVentas)}</span></div>
         <div class="flex justify-between font-black text-sm text-yellow-400 border-t border-stone-800 pt-2">
@@ -768,6 +777,7 @@
           ${fila('Efectivo:', fmt(c.ventasEfectivo))}
           ${fila('QR / Nequi:', fmt(c.ventasDigital))}
           ${fila('Rappi:', fmt(c.ventasRappi))}
+          ${c.ventasRappi ? fila(`&nbsp;- Comisión${c.comisionRappiPct != null ? ` (${c.comisionRappiPct}%)` : ''}:`, '-' + fmt(c.comisionRappi)) + fila('&nbsp;= Rappi neto:', fmt(c.ventasRappiNeto)) : ''}
           ${fila('Pautas:', (c.ventasPauta || 0) + ' comandas')}
           ${fila('<b>TOTAL VENDIDO:</b>', '<b>' + fmt(c.totalVentas) + '</b>')}
         </div>
@@ -1391,9 +1401,10 @@
     // ---------- Cambiar solo la forma de pago (pedidos de hoy, aunque el turno esté cerrado) ----------
     let cambioPagoPOS = null; // { pedido, metodo, total }
 
+    const esRappiPOS = p => String((p && p.modalidad) || '').toLowerCase().includes('rappi');
+
     function puedeCambiarPagoPOS(p) {
       if (!p || p.estado === 'CANCELADO') return false;
-      if (String(p.modalidad || '').toLowerCase().includes('rappi')) return false; // lo paga la plataforma
       const inicioHoy = new Date(); inicioHoy.setHours(0, 0, 0, 0);
       return Number(p.timestamp) >= inicioHoy.getTime();
     }
@@ -1411,6 +1422,12 @@
       document.getElementById('cp-aviso-cierre').classList.toggle('hidden', !(p.turnoId && (!turnoActual || p.turnoId !== turnoActual.id)));
       document.getElementById('cp-efectivo').value = '';
       document.getElementById('cp-nequi').value = '';
+      // Si estaba como Rappi: elegir qué tipo de pedido era (para llevar o una mesa)
+      const sel = document.getElementById('cp-modalidad');
+      const mesas = [...document.getElementById('sel-mesa-pos').options].map(o => o.value).filter(Boolean);
+      sel.innerHTML = ['<option value="Llevar">Para llevar</option>']
+        .concat(mesas.map(m => `<option value="${escHTML(m)}">${escHTML(m)}</option>`)).join('');
+      document.getElementById('cp-btn-Rappi').disabled = esRappiPOS(p);
       elegirCambioPagoPOS(null);
       document.getElementById('modal-cambio-pago').classList.remove('hidden');
     }
@@ -1423,10 +1440,14 @@
     function elegirCambioPagoPOS(metodo) {
       if (!cambioPagoPOS) return;
       cambioPagoPOS.metodo = metodo;
-      ['Efectivo', 'Nequi', 'Dividido'].forEach(m => {
+      ['Efectivo', 'Nequi', 'Dividido', 'Rappi'].forEach(m => {
         const activo = metodo && (m === metodo || (m === 'Nequi' && metodo.includes('Nequi')));
-        document.getElementById(`cp-btn-${m}`).className = 'py-2.5 rounded-xl ' + (activo ? 'bg-emerald-400 text-black' : 'bg-neutral-800 border border-stone-700 text-stone-300');
+        const b = document.getElementById(`cp-btn-${m}`);
+        b.className = 'py-2.5 rounded-xl disabled:opacity-30 disabled:cursor-not-allowed ' + (activo ? 'bg-emerald-400 text-black' : 'bg-neutral-800 border border-stone-700 text-stone-300');
       });
+      const eraRappi = esRappiPOS(cambioPagoPOS.pedido);
+      document.getElementById('cp-tipo').classList.toggle('hidden', !(eraRappi && metodo && metodo !== 'Rappi'));
+      document.getElementById('cp-aviso-rappi').classList.toggle('hidden', !(metodo === 'Rappi' && !eraRappi));
       document.getElementById('cp-dividido').classList.toggle('hidden', metodo !== 'Dividido');
       if (metodo === 'Dividido' && !document.getElementById('cp-efectivo').value) {
         const mitad = Math.round(cambioPagoPOS.total / 2 / 100) * 100;
@@ -1465,6 +1486,12 @@
       const c = cambioPagoPOS;
       if (!c || document.getElementById('cp-guardar').disabled) return;
       const body = { editadoPor: usuarioActivo ? usuarioActivo.nombre : 'Caja' };
+      const eraRappi = esRappiPOS(c.pedido);
+      if (c.metodo === 'Rappi') {
+        body.modalidad = 'Rappi';
+      } else if (eraRappi) {
+        body.modalidad = document.getElementById('cp-modalidad').value || 'Llevar';
+      }
       if (c.metodo === 'Dividido') {
         body.pagos = [
           { metodo: 'Efectivo', monto: leerPesos(document.getElementById('cp-efectivo').value) },
@@ -1629,6 +1656,14 @@
     const fechaInput = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const historialAbierto = () => !document.getElementById('modal-historial-pos').classList.contains('hidden');
 
+    // Comisión de Rappi de un pedido (la guarda el servidor; si no, se calcula con el % actual)
+    function comisionRappiPOS(p) {
+      if (!String(p.modalidad || '').toLowerCase().includes('rappi') || String(p.metodoPago || '').includes('Pauta')) return 0;
+      if (Number.isFinite(Number(p.comisionRappi))) return Number(p.comisionRappi);
+      const pct = Number(DATA.info && DATA.info.comisionRappi);
+      return Math.round((Number(p.total) || 0) * (Number.isFinite(pct) ? pct : 20) / 100);
+    }
+
     function rangoDiaHistorialPOS() {
       const [a, m, d] = (document.getElementById('hist-pos-fecha').value || fechaInput(new Date())).split('-').map(Number);
       return { inicio: new Date(a, m - 1, d).getTime(), fin: new Date(a, m - 1, d + 1).getTime() };
@@ -1686,7 +1721,8 @@
       }).sort((x, y) => (Number(y.timestamp) || 0) - (Number(x.timestamp) || 0));
 
       const validos = delDia.filter(p => p.estado !== 'CANCELADO');
-      const totalDia = validos.reduce((s, p) => s + (Number(p.total) || 0), 0);
+      const comisionDia = validos.reduce((s, p) => s + comisionRappiPOS(p), 0);
+      const totalDia = validos.reduce((s, p) => s + (Number(p.total) || 0), 0) - comisionDia;
       const cancelados = delDia.length - validos.length;
       document.getElementById('hist-pos-resumen').innerHTML = `
         <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3"><div class="text-[12px] text-stone-400 uppercase font-bold">Ventas del día</div><div class="text-lg font-black text-green-400">$${totalDia.toLocaleString('es-CO')}</div></div>
