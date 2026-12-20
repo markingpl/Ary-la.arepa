@@ -266,7 +266,12 @@
         <label class="text-xs font-black text-yellow-400 uppercase tracking-wider block mb-2">
           ⭐ Extras y Adiciones:
         </label>
+        <div class="flex items-center gap-2 bg-neutral-950 border border-stone-700 focus-within:border-yellow-400 rounded-xl px-3 mb-2">
+          <i class="fa-solid fa-magnifying-glass text-stone-500 text-xs"></i>
+          <input id="modal-extras-buscar" type="text" autocomplete="off" placeholder="Buscar extra…" oninput="filtrarExtrasModalPOS()" onkeydown="teclaExtrasModalPOS(event)" class="flex-1 min-w-0 bg-transparent py-2 text-sm text-white font-bold outline-none">
+        </div>
         <div id="lista-extras-pos" class="space-y-2 max-h-52 overflow-y-auto pr-1"></div>
+        <p id="lista-extras-vacia" class="hidden text-[12px] text-stone-500 italic text-center py-2">Ningún extra coincide.</p>
       </div>
 
       <div>
@@ -290,69 +295,137 @@
   </div>
 
   <!-- ========================================== -->
-  <!-- BARRA SUPERIOR (HEADER POS)                -->
+  <!-- VENTANAS PEQUEÑAS: CLIENTE, NOTA, DESCUENTO -->
   <!-- ========================================== -->
-  <header class="bg-neutral-900 border-b border-stone-800 px-4 py-2.5 flex justify-between items-center flex-shrink-0">
-    <div class="flex items-center gap-3">
-      <img src="/img/mascota.png" onerror="cargarMascotaSegura(this)" class="w-10 h-10 object-contain drop-shadow">
+  <div id="modal-cliente-pos" onclick="if(event.target===this)cerrarPanelPOS('cliente')" class="fixed inset-0 z-50 bg-black/80 hidden flex items-center justify-center p-4">
+    <div class="bg-stone-900 border border-yellow-500/40 w-full max-w-md rounded-3xl p-5 space-y-3 shadow-2xl text-sm">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-black text-yellow-400"><i class="fa-solid fa-user"></i> Cliente</h3>
+        <button onclick="cerrarPanelPOS('cliente')" class="text-stone-400 hover:text-white font-bold text-lg px-2">✕</button>
+      </div>
       <div>
-        <h2 class="text-sm font-black text-yellow-400 leading-none">ARY LA AREPA • CAJA POS</h2>
-        <span class="text-[12px] text-stone-400">Atención rápida y comandas</span>
+        <label class="block text-[12px] text-stone-400 font-bold uppercase mb-1">Nombre</label>
+        <input type="text" id="pos-cliente-nombre" placeholder="Nombre del cliente" onkeydown="if(event.key==='Enter')cerrarPanelPOS('cliente')" class="w-full bg-neutral-950 border border-stone-700 p-3 rounded-xl text-white font-bold">
       </div>
-    </div>
-
-    <div class="flex items-center gap-3">
-      <!-- Estado de conexión con la nube -->
-      <div id="indicador-sync" class="hidden text-[12px] font-bold px-2.5 py-1 rounded-full border border-stone-700 bg-neutral-800 text-stone-300 whitespace-nowrap" title="Sincronización con la nube"></div>
-
-      <div class="text-right text-xs hidden sm:block">
-        <span class="text-stone-400 text-[12px] block">Cajero en turno:</span>
-        <span id="lbl-cajero-nombre" class="font-bold text-yellow-300">--</span>
+      <div>
+        <label class="block text-[12px] text-stone-400 font-bold uppercase mb-1">Celular</label>
+        <input type="tel" id="pos-cliente-tel" placeholder="321 000 0000" onkeydown="if(event.key==='Enter')cerrarPanelPOS('cliente')" class="w-full bg-neutral-950 border border-stone-700 p-3 rounded-xl text-white">
       </div>
-
-      <button onclick="abrirHistorialPOS()" class="bg-neutral-800 hover:bg-neutral-700 text-stone-200 border border-stone-700 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
-        <i class="fa-solid fa-clipboard-list text-yellow-400"></i>
-        <span>Pedidos</span>
-      </button>
-
-      <button onclick="abrirArqueoCaja()" class="bg-neutral-800 hover:bg-neutral-700 text-stone-200 border border-stone-700 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
-        <i class="fa-solid fa-cash-register text-yellow-400"></i>
-        <span>Caja / Arqueo</span>
-      </button>
-
-      <button onclick="cerrarSesionPOS()" class="text-stone-400 hover:text-red-400 p-1.5" title="Cerrar Sesión">
-        <i class="fa-solid fa-power-off text-base"></i>
-      </button>
+      <p class="text-[12px] text-stone-500">Opcional. Si lo dejas vacío sale como "Consumidor Final".</p>
+      <button onclick="cerrarPanelPOS('cliente')" class="w-full bg-yellow-400 hover:bg-yellow-300 text-black py-3 rounded-2xl font-black uppercase">Listo</button>
     </div>
-  </header>
+  </div>
+
+  <div id="modal-nota-pos" onclick="if(event.target===this)cerrarPanelPOS('nota')" class="fixed inset-0 z-50 bg-black/80 hidden flex items-center justify-center p-4">
+    <div class="bg-stone-900 border border-yellow-500/40 w-full max-w-md rounded-3xl p-5 space-y-3 shadow-2xl text-sm">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-black text-yellow-400"><i class="fa-solid fa-note-sticky"></i> Nota general de la cuenta</h3>
+        <button onclick="cerrarPanelPOS('nota')" class="text-stone-400 hover:text-white font-bold text-lg px-2">✕</button>
+      </div>
+      <textarea id="pos-nota-general" rows="3" placeholder="Ej: todo para llevar en una sola bolsa..." class="w-full bg-neutral-950 border border-stone-700 p-3 rounded-xl text-white resize-none"></textarea>
+      <button onclick="cerrarPanelPOS('nota')" class="w-full bg-yellow-400 hover:bg-yellow-300 text-black py-3 rounded-2xl font-black uppercase">Listo</button>
+    </div>
+  </div>
+
+  <div id="modal-descuento-pos" onclick="if(event.target===this)cerrarPanelPOS('descuento')" class="fixed inset-0 z-50 bg-black/80 hidden flex items-center justify-center p-4">
+    <div class="bg-stone-900 border border-yellow-500/40 w-full max-w-md rounded-3xl p-5 space-y-3 shadow-2xl text-sm">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-black text-yellow-400"><i class="fa-solid fa-tag"></i> Descuento</h3>
+        <button onclick="cerrarPanelPOS('descuento')" class="text-stone-400 hover:text-white font-bold text-lg px-2">✕</button>
+      </div>
+      <div id="pos-descuento-aplicado" class="hidden flex justify-between items-center bg-green-950/50 border border-green-700 rounded-xl p-3 text-green-400 font-bold">
+        <span id="pos-descuento-etiqueta">Descuento</span>
+        <span class="flex items-center gap-2"><span id="pos-descuento">-$0</span>
+          <button onclick="quitarDescuentoPOS()" class="text-red-400 hover:text-red-300 font-black px-1" title="Quitar descuento">✕</button></span>
+      </div>
+      <div id="pos-descuento-form" class="space-y-2">
+        <input id="pos-descuento-input" type="text" autocomplete="off" placeholder="Código de cupón, valor ($) o porcentaje (%)" onkeydown="if(event.key==='Enter')aplicarDescuentoPOS('auto')" class="w-full bg-neutral-950 border border-stone-700 p-3 rounded-xl text-white font-bold uppercase">
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="aplicarDescuentoPOS('cupon')" class="py-2.5 rounded-xl bg-neutral-800 border border-stone-700 text-stone-200 font-bold hover:bg-neutral-700">Cupón</button>
+          <button onclick="aplicarDescuentoPOS('valor')" class="py-2.5 rounded-xl bg-neutral-800 border border-stone-700 text-stone-200 font-black hover:bg-neutral-700">$ Pesos</button>
+          <button onclick="aplicarDescuentoPOS('porcentaje')" class="py-2.5 rounded-xl bg-neutral-800 border border-stone-700 text-stone-200 font-black hover:bg-neutral-700">% Porcentaje</button>
+        </div>
+        <p class="text-[12px] text-stone-500">Con Enter se detecta solo: "15%" es porcentaje, "5000" son pesos y letras son un cupón.</p>
+      </div>
+      <p id="pos-descuento-msg" class="hidden text-[12px] font-bold"></p>
+      <button onclick="cerrarPanelPOS('descuento')" class="w-full bg-neutral-800 hover:bg-neutral-700 text-stone-200 py-3 rounded-2xl font-black uppercase">Cerrar</button>
+    </div>
+  </div>
 
   <!-- ========================================== -->
-  <!-- PANTALLA PRINCIPAL: CATÁLOGO Y COMANDA     -->
+  <!-- PANTALLA PRINCIPAL: MENÚ, CATÁLOGO Y PEDIDO -->
   <!-- ========================================== -->
   <div class="flex-1 min-h-0 flex overflow-hidden">
 
-    <!-- COLUMNA IZQUIERDA: CATÁLOGO DE PRODUCTOS -->
-    <section class="flex-1 flex flex-col bg-neutral-950 border-r border-stone-800 p-4 overflow-hidden">
-      
-      <!-- Selector de Categorías -->
-      <div class="flex gap-2 pb-3 overflow-x-auto flex-shrink-0">
-        <button onclick="setCategoriaPOS('arepas')" id="btn-cat-arepas" class="px-5 py-2 rounded-xl text-xs font-black bg-yellow-400 text-black shadow">
-          Arepas Principales
-        </button>
-        <button onclick="setCategoriaPOS('bebidas')" id="btn-cat-bebidas" class="px-5 py-2 rounded-xl text-xs font-bold bg-neutral-900 border border-stone-800 text-stone-300 hover:text-white">
-          Bebidas Frías
-        </button>
-        <button onclick="setCategoriaPOS('extras')" id="btn-cat-extras" class="px-5 py-2 rounded-xl text-xs font-bold bg-neutral-900 border border-stone-800 text-stone-300 hover:text-white">
-          Extras Sueltos
-        </button>
+    <!-- MENÚ LATERAL -->
+    <nav class="w-[84px] bg-neutral-900 border-r border-stone-800 flex flex-col items-center py-3 gap-1.5 flex-shrink-0">
+      <img src="/img/mascota.png" onerror="cargarMascotaSegura(this)" class="w-12 h-12 object-contain drop-shadow mb-2" title="Ary la arepa">
+      <button onclick="enfocarBuscadorPOS()" class="w-[68px] py-2.5 rounded-xl bg-yellow-400 text-black text-[12px] font-black flex flex-col items-center gap-1">
+        <i class="fa-solid fa-receipt text-xl"></i>Vender
+      </button>
+      <button onclick="abrirHistorialPOS()" class="w-[68px] py-2.5 rounded-xl text-stone-400 hover:text-white hover:bg-neutral-800 text-[12px] font-bold flex flex-col items-center gap-1 transition">
+        <i class="fa-solid fa-clipboard-list text-xl"></i>Pedidos
+      </button>
+      <button onclick="abrirArqueoCaja()" class="w-[68px] py-2.5 rounded-xl text-stone-400 hover:text-white hover:bg-neutral-800 text-[12px] font-bold flex flex-col items-center gap-1 transition">
+        <i class="fa-solid fa-cash-register text-xl"></i>Caja
+      </button>
+      <div class="flex-1"></div>
+      <button onclick="cerrarSesionPOS()" class="w-[68px] py-2.5 rounded-xl text-stone-400 hover:text-red-400 hover:bg-neutral-800 text-[12px] font-bold flex flex-col items-center gap-1 transition" title="Cerrar Sesión">
+        <i class="fa-solid fa-power-off text-xl"></i>Salir
+      </button>
+    </nav>
+
+    <!-- CENTRO: BUSCADOR, CATEGORÍAS Y PRODUCTOS -->
+    <section class="flex-1 min-w-0 flex flex-col bg-neutral-950 p-4 gap-3 overflow-hidden">
+      <div class="flex items-center gap-3 flex-shrink-0">
+        <div class="flex-1 min-w-0 flex items-center gap-3 bg-neutral-900 border-2 border-yellow-400/80 focus-within:border-yellow-400 rounded-2xl px-4">
+          <i class="fa-solid fa-magnifying-glass text-yellow-400"></i>
+          <input id="pos-buscador" type="text" autocomplete="off" placeholder="Buscar arepa, bebida o extra…" oninput="buscarProductosPOS()" onkeydown="teclaBuscadorPOS(event)" class="flex-1 min-w-0 bg-transparent py-3 text-base text-white font-bold placeholder-stone-500 outline-none">
+          <button id="pos-buscador-limpiar" onclick="limpiarBuscadorPOS(true)" class="hidden text-stone-400 hover:text-white font-black px-1" title="Borrar búsqueda">✕</button>
+          <span id="pos-buscador-atajo" class="text-[12px] text-stone-500 border border-stone-700 rounded-md px-1.5" title="Atajo: tecla /">/</span>
+        </div>
+        <!-- Estado de conexión con la nube -->
+        <div id="indicador-sync" class="hidden text-[12px] font-bold px-2.5 py-1 rounded-full border border-stone-700 bg-neutral-800 text-stone-300 whitespace-nowrap" title="Sincronización con la nube"></div>
+        <div class="hidden xl:flex items-center gap-2 bg-neutral-900 border border-stone-800 px-3 py-2.5 rounded-xl text-xs whitespace-nowrap" title="Cajero en turno">
+          <i class="fa-solid fa-user text-yellow-400"></i>
+          <span id="lbl-cajero-nombre" class="font-bold text-yellow-300">--</span>
+        </div>
+      </div>
+
+      <!-- Categorías -->
+      <div class="flex gap-2 overflow-x-auto flex-shrink-0">
+        <button onclick="setCategoriaPOS('todos')" id="btn-cat-todos">Todos <span id="cnt-cat-todos"></span></button>
+        <button onclick="setCategoriaPOS('arepas')" id="btn-cat-arepas">Arepas <span id="cnt-cat-arepas"></span></button>
+        <button onclick="setCategoriaPOS('bebidas')" id="btn-cat-bebidas">Bebidas <span id="cnt-cat-bebidas"></span></button>
+        <button onclick="setCategoriaPOS('extras')" id="btn-cat-extras">Extras <span id="cnt-cat-extras"></span></button>
       </div>
 
       <!-- Grid de Productos -->
-      <div class="flex-1 overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 content-start" id="grid-productos-pos"></div>
+      <div class="flex-1 min-h-0 overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 content-start" id="grid-productos-pos"></div>
+
+      <!-- Barra inferior: datos que no siempre se usan -->
+      <div class="grid grid-cols-4 gap-2.5 flex-shrink-0">
+        <button onclick="abrirPanelPOS('cliente')" id="btn-barra-cliente" class="bg-neutral-900 hover:bg-neutral-800 border border-stone-800 rounded-2xl py-2.5 px-2 flex flex-col items-center gap-0.5 transition min-w-0">
+          <i class="fa-solid fa-user text-lg text-sky-300"></i>
+          <span id="lbl-barra-cliente" class="text-xs font-bold text-stone-200 truncate max-w-full">Cliente</span>
+        </button>
+        <button onclick="abrirPanelPOS('nota')" id="btn-barra-nota" class="bg-neutral-900 hover:bg-neutral-800 border border-stone-800 rounded-2xl py-2.5 px-2 flex flex-col items-center gap-0.5 transition min-w-0">
+          <i class="fa-solid fa-note-sticky text-lg text-amber-300"></i>
+          <span id="lbl-barra-nota" class="text-xs font-bold text-stone-200 truncate max-w-full">Nota</span>
+        </button>
+        <button onclick="abrirPanelPOS('descuento')" id="btn-barra-descuento" class="bg-neutral-900 hover:bg-neutral-800 border border-stone-800 rounded-2xl py-2.5 px-2 flex flex-col items-center gap-0.5 transition min-w-0">
+          <i class="fa-solid fa-tag text-lg text-green-400"></i>
+          <span id="lbl-barra-descuento" class="text-xs font-bold text-stone-200 truncate max-w-full">Descuento</span>
+        </button>
+        <button onclick="abrirHistorialPOS()" class="bg-neutral-900 hover:bg-neutral-800 border border-stone-800 rounded-2xl py-2.5 px-2 flex flex-col items-center gap-0.5 transition min-w-0">
+          <i class="fa-solid fa-pen-to-square text-lg text-orange-300"></i>
+          <span class="text-xs font-bold text-stone-200 truncate max-w-full">Editar pedido</span>
+        </button>
+      </div>
     </section>
 
-    <!-- COLUMNA DERECHA: TICKET Y DATOS DE LA ORDEN -->
-    <aside class="w-96 bg-neutral-900 flex flex-col gap-3 p-4 flex-shrink-0 min-h-0 overflow-y-auto overscroll-contain text-xs">
+    <!-- DERECHA: PEDIDO ACTUAL Y COBRO -->
+    <aside class="w-[400px] bg-neutral-900 border-l border-stone-800 flex flex-col gap-2.5 p-3.5 flex-shrink-0 min-h-0 overflow-y-auto overscroll-contain text-xs">
       <!-- Modo edición de un pedido ya hecho -->
       <div id="box-editando-pos" class="hidden flex-shrink-0 bg-sky-950/70 border-2 border-sky-500 rounded-2xl p-3 space-y-1.5">
         <div class="flex items-center justify-between gap-2">
@@ -362,117 +435,90 @@
         <p class="text-sky-200/80 text-[12px] leading-snug">Quita o agrega productos y cambia la forma de pago. El tipo de pedido y los datos del cliente no se cambian aquí.</p>
       </div>
 
-      <div class="space-y-3 flex-shrink-0">
-        <!-- Modalidad de Entrega -->
+      <div class="flex justify-between items-center flex-shrink-0">
         <div>
-          <label class="block font-bold text-stone-400 mb-1 uppercase text-[12px]">Modalidad de Consumo:</label>
-          <div class="grid grid-cols-4 gap-1.5">
-            <button onclick="setModalidadPOS('Mesa')" id="btn-mod-Mesa" class="py-2 rounded-xl font-bold bg-yellow-400 text-black text-center text-xs">Mesa</button>
-            <button onclick="setModalidadPOS('Llevar')" id="btn-mod-Llevar" class="py-2 rounded-xl font-bold bg-neutral-800 border border-stone-700 text-stone-300 text-center text-xs">Llevar</button>
-            <button onclick="setModalidadPOS('Domicilio')" id="btn-mod-Domicilio" class="py-2 rounded-xl font-bold bg-neutral-800 border border-stone-700 text-stone-300 text-center text-xs">Domi</button>
-            <button onclick="setModalidadPOS('Rappi')" id="btn-mod-Rappi" class="py-2 rounded-xl font-bold bg-neutral-800 border border-stone-700 text-stone-300 text-center text-xs">Rappi</button>
-          </div>
+          <div class="text-lg font-black text-white leading-tight">Pedido actual</div>
+          <div class="text-[12px] text-stone-400"><span id="pos-items-count">0</span> productos</div>
         </div>
-
-        <!-- Selector de Mesa / Dirección -->
-        <div id="box-campo-destino" class="space-y-1">
-          <label id="lbl-campo-destino" class="block font-bold text-stone-400 text-[12px] uppercase">Número de Mesa:</label>
-          <select id="sel-mesa-pos" class="w-full bg-neutral-950 border border-stone-700 p-2.5 rounded-xl text-yellow-400 font-black"></select>
-          <input type="text" id="input-direccion-pos" placeholder="Dirección exacta de entrega" class="w-full bg-neutral-950 border border-stone-700 p-2.5 rounded-xl text-white font-bold hidden">
-        </div>
-
-        <!-- Datos del Cliente -->
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-[12px] text-stone-400 font-bold uppercase">Cliente</label>
-            <input type="text" id="pos-cliente-nombre" placeholder="Nombre" class="w-full bg-neutral-950 border border-stone-700 p-2 rounded-xl text-white font-bold">
-          </div>
-          <div>
-            <label class="block text-[12px] text-stone-400 font-bold uppercase">Celular</label>
-            <input type="tel" id="pos-cliente-tel" placeholder="321 000 0000" class="w-full bg-neutral-950 border border-stone-700 p-2 rounded-xl text-white">
-          </div>
-        </div>
-
+        <button onclick="vaciarCarritoPOS()" class="text-red-400 hover:text-red-300 font-bold text-[13px]">Vaciar</button>
       </div>
 
-      <!-- Lista de Items en la Comanda (ocupa el espacio libre y hace scroll) -->
+      <!-- Tipo de pedido -->
+      <div class="grid grid-cols-4 gap-1 bg-neutral-950 rounded-xl p-1 flex-shrink-0">
+        <button onclick="setModalidadPOS('Mesa')" id="btn-mod-Mesa"><i class="fa-solid fa-utensils"></i> Mesa</button>
+        <button onclick="setModalidadPOS('Llevar')" id="btn-mod-Llevar"><i class="fa-solid fa-bag-shopping"></i> Llevar</button>
+        <button onclick="setModalidadPOS('Domicilio')" id="btn-mod-Domicilio"><i class="fa-solid fa-motorcycle"></i> Domi</button>
+        <button onclick="setModalidadPOS('Rappi')" id="btn-mod-Rappi"><i class="fa-solid fa-person-biking"></i> Rappi</button>
+      </div>
+
+      <!-- Mesa / Dirección -->
+      <div id="box-campo-destino" class="flex items-center gap-2 flex-shrink-0">
+        <label id="lbl-campo-destino" class="font-bold text-stone-400 text-[12px] uppercase whitespace-nowrap">Mesa</label>
+        <select id="sel-mesa-pos" class="flex-1 min-w-0 bg-neutral-950 border border-stone-700 p-2 rounded-xl text-yellow-400 font-black"></select>
+        <input type="text" id="input-direccion-pos" placeholder="Dirección exacta de entrega" class="flex-1 min-w-0 bg-neutral-950 border border-stone-700 p-2 rounded-xl text-white font-bold hidden">
+      </div>
+      <button onclick="abrirPanelPOS('cliente')" class="flex items-center gap-2 text-left text-sky-300 hover:text-sky-200 font-bold text-[13px] flex-shrink-0 min-w-0">
+        <i class="fa-solid fa-user"></i><span id="lbl-cliente-panel" class="truncate">Agregar cliente</span>
+      </button>
+
+      <!-- Productos del pedido (ocupa el espacio libre y hace scroll) -->
       <div class="border-t border-stone-800 pt-2 flex-1 min-h-[7rem] flex flex-col">
-        <div class="flex justify-between items-center text-[12px] font-black uppercase text-stone-400 mb-1.5 flex-shrink-0">
-          <span>Comanda Actual (<span id="pos-items-count">0</span>):</span>
-          <button onclick="vaciarCarritoPOS()" class="text-red-400 hover:text-red-300 font-bold">Vaciar</button>
-        </div>
         <div id="lista-carrito-pos" class="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1 overscroll-contain"></div>
+        <button id="pos-nota-resumen" onclick="abrirPanelPOS('nota')" class="hidden mt-2 text-left text-[12px] text-amber-300 italic truncate flex-shrink-0"></button>
       </div>
 
-      <!-- Resumen de Totales y Cobro -->
-      <div class="border-t border-stone-800 pt-3 space-y-2.5 flex-shrink-0">
-        <!-- Nota general de la cuenta -->
-        <div>
-          <label class="block text-[12px] text-stone-400 font-bold uppercase mb-1">Nota general de la cuenta:</label>
-          <textarea id="pos-nota-general" rows="2" placeholder="Ej: todo para llevar en una sola bolsa, cliente paga con $50.000..." class="w-full bg-neutral-950 border border-stone-700 p-2 rounded-xl text-white resize-none"></textarea>
+      <!-- Totales -->
+      <div class="border-t border-stone-800 pt-2 space-y-1 flex-shrink-0">
+        <div class="flex justify-between text-stone-400 text-[13px]"><span>Subtotal</span><span id="pos-subtotal">$0</span></div>
+        <div id="pos-fila-descuento" class="hidden flex justify-between items-center text-green-400 font-bold text-[13px]">
+          <button onclick="abrirPanelPOS('descuento')" id="pos-fila-descuento-etiqueta" class="truncate text-left">Descuento</button>
+          <span class="flex items-center gap-1.5"><span id="pos-fila-descuento-monto">-$0</span>
+            <button onclick="quitarDescuentoPOS()" class="text-red-400 hover:text-red-300 font-black px-1" title="Quitar descuento">✕</button></span>
         </div>
-
-        <div class="space-y-1 text-xs">
-          <div class="flex justify-between text-stone-400"><span>Subtotal:</span><span id="pos-subtotal">$0</span></div>
-
-          <!-- Descuento: cupón del admin, valor en pesos o porcentaje -->
-          <div id="pos-descuento-aplicado" class="hidden flex justify-between items-center text-green-400 font-bold">
-            <span id="pos-descuento-etiqueta">Descuento</span>
-            <span class="flex items-center gap-1.5"><span id="pos-descuento">-$0</span>
-              <button onclick="quitarDescuentoPOS()" class="text-red-400 hover:text-red-300 font-black px-1" title="Quitar descuento">✕</button></span>
-          </div>
-          <div id="pos-descuento-form" class="flex gap-1">
-            <input id="pos-descuento-input" type="text" autocomplete="off" placeholder="Cupón, $ o %" onkeydown="if(event.key==='Enter')aplicarDescuentoPOS('auto')" class="flex-1 min-w-0 bg-neutral-950 border border-stone-700 px-2 py-1.5 rounded-lg text-white font-bold uppercase">
-            <button onclick="aplicarDescuentoPOS('cupon')" class="px-2 rounded-lg bg-neutral-800 border border-stone-700 text-stone-200 font-bold hover:bg-neutral-700" title="Aplicar código de cupón">Cupón</button>
-            <button onclick="aplicarDescuentoPOS('valor')" class="px-2.5 rounded-lg bg-neutral-800 border border-stone-700 text-stone-200 font-black hover:bg-neutral-700" title="Descontar un valor en pesos">$</button>
-            <button onclick="aplicarDescuentoPOS('porcentaje')" class="px-2.5 rounded-lg bg-neutral-800 border border-stone-700 text-stone-200 font-black hover:bg-neutral-700" title="Descontar un porcentaje">%</button>
-          </div>
-          <p id="pos-descuento-msg" class="hidden text-[12px] font-bold"></p>
-          <div class="flex justify-between font-black text-white text-base pt-1 border-t border-stone-800">
-            <span>Total a Cobrar:</span>
-            <span id="pos-total" class="text-yellow-400 text-lg">$0</span>
-          </div>
+        <div class="flex justify-between items-baseline font-black text-white">
+          <span class="text-xl">Total</span>
+          <span id="pos-total" class="text-yellow-400 text-2xl">$0</span>
         </div>
-
-        <!-- Método de Pago -->
-        <!-- Rappi: el pago lo hace la plataforma, no entra a la caja -->
-        <div id="box-rappi-pos" class="hidden bg-orange-950/50 border border-orange-700 text-orange-300 rounded-xl p-2 text-[11px] font-bold text-center">
-          🛵 Pagado por Rappi · se suma en "Ventas Rappi" del cierre (no en el efectivo)
-        </div>
-
-        <div id="grid-pagos-pos" class="grid grid-cols-4 gap-1.5 text-[13px] font-bold">
-          <button onclick="setMetodoPagoPOS('Efectivo')" id="btn-pago-Efectivo" class="py-2 rounded-xl bg-yellow-400 text-black text-center">Efectivo</button>
-          <button onclick="setMetodoPagoPOS('Nequi / Bre-B')" id="btn-pago-Nequi" class="py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center">Nequi/QR</button>
-          <button onclick="setMetodoPagoPOS('Pauta')" id="btn-pago-Pauta" class="py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center">Pauta ($0)</button>
-          <button onclick="abrirDividirPOS()" id="btn-pago-Dividido" class="py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center">Dividir</button>
-        </div>
-
-        <!-- Efectivo: con cuánto paga y cuánto se devuelve -->
-        <div id="box-efectivo-pos" class="bg-neutral-950 border border-stone-800 rounded-xl p-2 space-y-1.5 text-[13px]">
-          <div class="flex items-center gap-2">
-            <label for="pos-paga-con" class="text-stone-400 font-bold whitespace-nowrap">Paga con:</label>
-            <input id="pos-paga-con" type="text" inputmode="numeric" autocomplete="off" oninput="formatearCampoPesos(this); actualizarCambioPOS()" placeholder="$0" class="flex-1 min-w-0 bg-neutral-900 border border-stone-700 px-2 py-1.5 rounded-lg text-white font-bold text-right">
-          </div>
-          <div id="pos-billetes" class="grid grid-cols-4 gap-1"></div>
-          <div id="pos-cambio" class="flex justify-between font-black text-xs"></div>
-        </div>
-
-        <!-- Cuenta dividida: resumen -->
-        <div id="box-dividido-pos" class="hidden bg-neutral-950 border border-yellow-700/60 rounded-xl p-2 text-[13px] space-y-1">
-          <div class="flex justify-between items-center">
-            <span class="font-black text-yellow-400">Cuenta dividida</span>
-            <button onclick="abrirDividirPOS()" class="text-yellow-400 hover:text-yellow-300 font-bold underline">Editar</button>
-          </div>
-          <div id="pos-dividido-resumen" class="space-y-0.5"></div>
-        </div>
-
-        <!-- Botón Despachar e Imprimir -->
-        <button onclick="despacharOrdenPOS()" id="btn-cobrar-pos" class="w-full bg-green-500 hover:bg-green-400 text-black py-4 rounded-2xl font-black text-sm uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition">
-          <i class="fa-solid fa-print"></i>
-          <span id="lbl-btn-cobrar">Cobrar e Imprimir Comanda</span>
-        </button>
       </div>
 
+      <!-- Forma de pago -->
+      <!-- Rappi: el pago lo hace la plataforma, no entra a la caja -->
+      <div id="box-rappi-pos" class="hidden flex-shrink-0 bg-orange-950/50 border border-orange-700 text-orange-300 rounded-xl p-2 text-[11px] font-bold text-center">
+        🛵 Pagado por Rappi · se suma en "Ventas Rappi" del cierre (no en el efectivo)
+      </div>
+
+      <div id="grid-pagos-pos" class="grid grid-cols-4 gap-1.5 text-[12px] font-bold flex-shrink-0">
+        <button onclick="setMetodoPagoPOS('Efectivo')" id="btn-pago-Efectivo">Efectivo</button>
+        <button onclick="setMetodoPagoPOS('Nequi / Bre-B')" id="btn-pago-Nequi">Nequi/QR</button>
+        <button onclick="abrirDividirPOS()" id="btn-pago-Dividido">Dividir</button>
+        <button onclick="setMetodoPagoPOS('Pauta')" id="btn-pago-Pauta">Pauta ($0)</button>
+      </div>
+
+      <!-- Efectivo: con cuánto paga y cuánto se devuelve -->
+      <div id="box-efectivo-pos" class="flex-shrink-0 bg-neutral-950 border border-stone-800 rounded-xl p-2 space-y-1.5 text-[13px]">
+        <div class="flex items-center gap-2">
+          <label for="pos-paga-con" class="text-stone-400 font-bold whitespace-nowrap">Paga con:</label>
+          <input id="pos-paga-con" type="text" inputmode="numeric" autocomplete="off" oninput="formatearCampoPesos(this); actualizarCambioPOS()" placeholder="$0" class="flex-1 min-w-0 bg-neutral-900 border border-stone-700 px-2 py-1.5 rounded-lg text-white font-bold text-right">
+        </div>
+        <div id="pos-billetes" class="grid grid-cols-4 gap-1"></div>
+        <div id="pos-cambio" class="flex justify-between font-black text-xs"></div>
+      </div>
+
+      <!-- Cuenta dividida: resumen -->
+      <div id="box-dividido-pos" class="hidden flex-shrink-0 bg-neutral-950 border border-yellow-700/60 rounded-xl p-2 text-[13px] space-y-1">
+        <div class="flex justify-between items-center">
+          <span class="font-black text-yellow-400">Cuenta dividida</span>
+          <button onclick="abrirDividirPOS()" class="text-yellow-400 hover:text-yellow-300 font-bold underline">Editar</button>
+        </div>
+        <div id="pos-dividido-resumen" class="space-y-0.5"></div>
+      </div>
+
+      <!-- Botón Cobrar e Imprimir -->
+      <button onclick="despacharOrdenPOS()" id="btn-cobrar-pos" class="flex-shrink-0 w-full bg-green-500 hover:bg-green-400 text-black py-4 rounded-2xl font-black text-base uppercase tracking-wide shadow-lg flex items-center justify-center gap-2 transition">
+        <i class="fa-solid fa-print"></i>
+        <span id="lbl-btn-cobrar">Cobrar</span>
+        <span id="pos-total-boton"></span>
+      </button>
     </aside>
   </div>
 
@@ -554,7 +600,8 @@
     let DATA = { productos: [], extras: [], bebidas: [], info: {}, barrios: [] };
     let usuarioActivo = null;
     let turnoActual = null;
-    let categoriaActual = 'arepas';
+    let categoriaActual = 'todos';
+    let busquedaPOS = '';
     let modalidadActual = 'Mesa';
     let metodoPagoActual = 'Efectivo';
     let pagosDivididos = [];   // [{ metodo, monto, pagaCon }] cuando la cuenta está dividida
@@ -663,7 +710,10 @@
       }
 
       await verificarEstadoCaja();
-      renderProductosPOS();
+      setCategoriaPOS(categoriaActual);
+      actualizarCarritoPOS();
+      setModalidadPOS(modalidadActual);
+      setMetodoPagoPOS(metodoPagoActual);
     }
 
     async function verificarEstadoCaja() {
@@ -789,40 +839,173 @@
       imprimirZona('area-impresion-cierre');
     }
 
+    const CLASE_CAT_ON = 'px-5 py-2 rounded-xl text-sm font-black bg-yellow-400 text-black shadow whitespace-nowrap';
+    const CLASE_CAT_OFF = 'px-5 py-2 rounded-xl text-sm font-bold bg-neutral-900 border border-stone-800 text-stone-300 hover:text-white whitespace-nowrap';
+
     function setCategoriaPOS(cat) {
       categoriaActual = cat;
-      ['arepas', 'bebidas', 'extras'].forEach(c => {
-        document.getElementById(`btn-cat-${c}`).className = c === cat 
-          ? 'px-5 py-2 rounded-xl text-xs font-black bg-yellow-400 text-black shadow' 
-          : 'px-5 py-2 rounded-xl text-xs font-bold bg-neutral-900 border border-stone-800 text-stone-300 hover:text-white';
+      ['todos', 'arepas', 'bebidas', 'extras'].forEach(c => {
+        document.getElementById(`btn-cat-${c}`).className = c === cat ? CLASE_CAT_ON : CLASE_CAT_OFF;
       });
       renderProductosPOS();
     }
 
+    // ==========================================
+    // BUSCADOR DE PRODUCTOS, BEBIDAS Y EXTRAS
+    // ==========================================
+    const normalizarPOS = t => String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const escTextoPOS = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function listaCategoriaPOS(cat) {
+      const fuente = cat === 'arepas' ? DATA.productos : cat === 'bebidas' ? DATA.bebidas : DATA.extras;
+      return (fuente || []).map((it, idx) => ({ cat, idx, it }));
+    }
+
+    // Resalta lo buscado dentro del texto (sin importar tildes ni mayúsculas)
+    function resaltarPOS(texto, q) {
+      const t = String(texto || '');
+      const n = normalizarPOS(t);
+      const i = q ? n.indexOf(q) : -1;
+      if (i < 0 || n.length !== t.length) return escTextoPOS(t);
+      return escTextoPOS(t.slice(0, i)) + '<mark class="bg-yellow-400 text-black rounded px-0.5">' + escTextoPOS(t.slice(i, i + q.length)) + '</mark>' + escTextoPOS(t.slice(i + q.length));
+    }
+
+    // Resultados visibles en pantalla (los usa también Enter en el buscador)
+    function resultadosPOS() {
+      const q = normalizarPOS(busquedaPOS.trim());
+      if (!q) {
+        // Sin búsqueda, "Todos" muestra arepas y bebidas; los extras tienen su pestaña
+        const cats = categoriaActual === 'todos' ? ['arepas', 'bebidas'] : [categoriaActual];
+        return { q, lista: cats.flatMap(listaCategoriaPOS), conteo: null };
+      }
+      const conteo = { todos: 0, arepas: 0, bebidas: 0, extras: 0 };
+      const todas = ['arepas', 'bebidas', 'extras'].flatMap(listaCategoriaPOS)
+        .map(r => {
+          const nom = normalizarPOS(r.it.nombre);
+          const puntos = nom.startsWith(q) ? 3 : nom.includes(q) ? 2 : normalizarPOS(r.it.desc).includes(q) ? 1 : 0;
+          return { ...r, puntos };
+        })
+        .filter(r => r.puntos > 0);
+      todas.forEach(r => { conteo[r.cat]++; conteo.todos++; });
+      const lista = todas
+        .filter(r => categoriaActual === 'todos' || r.cat === categoriaActual)
+        .sort((a, b) => b.puntos - a.puntos);
+      return { q, lista, conteo };
+    }
+
     function renderProductosPOS() {
       const grid = document.getElementById('grid-productos-pos');
-      let items = [];
+      const { q, lista, conteo } = resultadosPOS();
 
-      if (categoriaActual === 'arepas') items = DATA.productos || [];
-      else if (categoriaActual === 'bebidas') items = DATA.bebidas || [];
-      else items = DATA.extras || [];
+      ['todos', 'arepas', 'bebidas', 'extras'].forEach(c => {
+        const el = document.getElementById(`cnt-cat-${c}`);
+        if (el) el.innerHTML = conteo ? `<span class="ml-1 text-[11px] opacity-70">${conteo[c]}</span>` : '';
+      });
 
-      grid.innerHTML = items.map((it, idx) => `
-        <div onclick="seleccionarProductoPOS(${idx})" class="bg-neutral-900 border border-stone-800 hover:border-yellow-400 p-3 rounded-2xl flex flex-col justify-between cursor-pointer transition shadow group">
-          ${it.img ? `
-            <div class="w-full h-24 mb-2 rounded-xl overflow-hidden bg-neutral-950 flex items-center justify-center">
-              <img src="${it.img}" onerror="imagenProductoFallback(this)" class="w-full h-full object-cover group-hover:scale-105 transition">
-            </div>
-          ` : ''}
-          <div>
-            <h4 class="font-bold text-xs text-white line-clamp-1">${it.nombre}</h4>
-            ${it.desc ? `<p class="text-[12px] text-stone-400 line-clamp-2 mt-0.5">${it.desc}</p>` : ''}
+      if (!lista.length) {
+        grid.innerHTML = `<div class="col-span-full text-center text-stone-500 py-12 text-sm">
+          ${q ? `No hay productos que coincidan con "<b class="text-stone-300">${escTextoPOS(busquedaPOS.trim())}</b>".` : 'No hay productos en esta categoría.'}
+        </div>`;
+        return;
+      }
+
+      const icono = { arepas: 'fa-bowl-food', bebidas: 'fa-glass-water', extras: 'fa-plus' };
+      grid.innerHTML = lista.map(({ cat, idx, it }) => {
+        const descCoincide = q && it.desc && !normalizarPOS(it.nombre).includes(q) && normalizarPOS(it.desc).includes(q);
+        return `
+        <div onclick="seleccionarProductoPOS('${cat}', ${idx})" class="bg-neutral-900 border border-stone-800 hover:border-yellow-400 p-2 rounded-2xl flex flex-col cursor-pointer transition shadow group">
+          <div class="w-full h-24 mb-2 rounded-xl overflow-hidden bg-neutral-950 flex items-center justify-center relative">
+            ${it.img
+              ? `<img src="${it.img}" onerror="imagenProductoFallback(this)" loading="lazy" class="w-full h-full object-cover">`
+              : `<i class="fa-solid ${icono[cat]} text-3xl ${cat === 'extras' ? 'text-green-400/70' : 'text-sky-300/70'}"></i>`}
+            ${cat === 'extras' ? '<span class="absolute top-1.5 left-1.5 bg-green-500 text-black text-[10px] font-black px-1.5 rounded">EXTRA</span>' : ''}
           </div>
-          <div class="mt-2 text-right">
-            <span class="text-xs font-black text-yellow-400">$${(it.precio || 0).toLocaleString()}</span>
+          <h4 class="font-bold text-sm text-white leading-tight line-clamp-2 px-0.5">${resaltarPOS(it.nombre, q)}</h4>
+          ${descCoincide ? `<p class="text-[11px] text-stone-400 line-clamp-2 mt-0.5 px-0.5">${resaltarPOS(it.desc, q)}</p>` : ''}
+          <div class="mt-auto pt-1 px-0.5">
+            <span class="text-sm font-black text-yellow-400">$${(it.precio || 0).toLocaleString()}</span>
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
+    }
+
+    function buscarProductosPOS() {
+      const input = document.getElementById('pos-buscador');
+      busquedaPOS = input.value;
+      const hay = busquedaPOS.trim() !== '';
+      document.getElementById('pos-buscador-limpiar').classList.toggle('hidden', !hay);
+      document.getElementById('pos-buscador-atajo').classList.toggle('hidden', hay);
+      renderProductosPOS();
+    }
+
+    function limpiarBuscadorPOS(enfocar) {
+      const input = document.getElementById('pos-buscador');
+      if (!input) return;
+      input.value = '';
+      buscarProductosPOS();
+      if (enfocar) input.focus();
+    }
+
+    function enfocarBuscadorPOS() {
+      const input = document.getElementById('pos-buscador');
+      if (input) { input.focus(); input.select(); }
+    }
+
+    function teclaBuscadorPOS(e) {
+      if (e.key === 'Escape') { e.preventDefault(); limpiarBuscadorPOS(true); }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const { q, lista } = resultadosPOS();
+        if (q && lista.length) seleccionarProductoPOS(lista[0].cat, lista[0].idx);
+      }
+    }
+
+    // Tecla "/" lleva al buscador (si no se está escribiendo en otro campo ni hay una ventana abierta)
+    document.addEventListener('keydown', e => {
+      if (e.key !== '/' || e.ctrlKey || e.altKey || e.metaKey) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      const hayVentana = [...document.querySelectorAll('.fixed.inset-0')].some(m => !m.classList.contains('hidden'));
+      if (hayVentana) return;
+      e.preventDefault();
+      enfocarBuscadorPOS();
+    });
+
+    // ==========================================
+    // VENTANAS PEQUEÑAS: CLIENTE, NOTA, DESCUENTO
+    // ==========================================
+    function abrirPanelPOS(cual) {
+      const modal = document.getElementById(`modal-${cual}-pos`);
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      const foco = { cliente: 'pos-cliente-nombre', nota: 'pos-nota-general', descuento: 'pos-descuento-input' }[cual];
+      const el = document.getElementById(foco);
+      if (el && !el.disabled) setTimeout(() => el.focus(), 30);
+    }
+
+    function cerrarPanelPOS(cual) {
+      document.getElementById(`modal-${cual}-pos`).classList.add('hidden');
+      actualizarBarraInferiorPOS();
+    }
+
+    // Muestra en la barra inferior y en el panel lo que ya tiene el pedido
+    function actualizarBarraInferiorPOS() {
+      const nombre = document.getElementById('pos-cliente-nombre').value.trim();
+      const tel = document.getElementById('pos-cliente-tel').value.trim();
+      const nota = document.getElementById('pos-nota-general').value.trim();
+      const cliente = nombre || tel;
+      document.getElementById('lbl-barra-cliente').innerText = cliente || 'Cliente';
+      document.getElementById('lbl-cliente-panel').innerText = cliente ? [nombre, tel].filter(Boolean).join(' · ') : 'Agregar cliente';
+      document.getElementById('btn-barra-cliente').classList.toggle('border-sky-500', Boolean(cliente));
+      document.getElementById('lbl-barra-nota').innerText = nota ? 'Nota ✓' : 'Nota';
+      document.getElementById('btn-barra-nota').classList.toggle('border-amber-400', Boolean(nota));
+      const resumen = document.getElementById('pos-nota-resumen');
+      resumen.innerText = nota ? `📝 ${nota}` : '';
+      resumen.classList.toggle('hidden', !nota);
+      const subtotal = carritoPOS.reduce((a, b) => a + b.precio, 0);
+      const desc = montoDescuentoPOS(subtotal);
+      document.getElementById('lbl-barra-descuento').innerText = desc ? `-$${desc.toLocaleString()}` : 'Descuento';
+      document.getElementById('btn-barra-descuento').classList.toggle('border-green-500', Boolean(desc));
     }
 
     // Agrupa productos iguales (mismo producto, extras, nota y precio) para mostrar "3x ..."
@@ -848,11 +1031,15 @@
       recalcularModalPOS();
     }
 
-    function seleccionarProductoPOS(idx) {
-      if (categoriaActual === 'arepas') {
+    let volverAlBuscadorPOS = false;
+    function seleccionarProductoPOS(cat, idx) {
+      // Después de elegir, se limpia la búsqueda para escribir el siguiente producto
+      volverAlBuscadorPOS = Boolean(busquedaPOS.trim());
+      if (volverAlBuscadorPOS) limpiarBuscadorPOS(cat !== 'arepas');
+      if (cat === 'arepas') {
         itemEnPersonalizacion = { ...DATA.productos[idx] };
         abrirModalPersonalizar();
-      } else if (categoriaActual === 'bebidas') {
+      } else if (cat === 'bebidas') {
         const b = DATA.bebidas[idx];
         carritoPOS.push({ id: b.id, nombre: b.nombre, precio: b.precio, extras: [], notas: '' });
         actualizarCarritoPOS();
@@ -871,7 +1058,7 @@
 
       // RENDERIZAR EXTRAS EN TAMAÑO VISIBLE
       document.getElementById('lista-extras-pos').innerHTML = (DATA.extras || []).map(ex => `
-        <label class="flex items-center justify-between bg-neutral-800 hover:bg-neutral-700/80 p-2.5 rounded-xl border border-stone-700 cursor-pointer transition">
+        <label data-buscar="${normalizarPOS(ex.nombre)}" class="extra-pos flex items-center justify-between bg-neutral-800 hover:bg-neutral-700/80 p-2.5 rounded-xl border border-stone-700 cursor-pointer transition">
           <span class="flex items-center gap-3">
             <input type="checkbox" data-nombre="${ex.nombre}" data-precio="${ex.precio}" onchange="recalcularModalPOS()" class="check-extra-pos w-4 h-4 accent-yellow-400 rounded">
             <span class="font-bold text-white text-xs sm:text-sm">${ex.nombre}</span>
@@ -880,8 +1067,37 @@
         </label>
       `).join('');
 
+      document.getElementById('modal-extras-buscar').value = '';
+      filtrarExtrasModalPOS();
       recalcularModalPOS();
       document.getElementById('modal-personalizar-item').classList.remove('hidden');
+      const buscarExtra = document.getElementById('modal-extras-buscar');
+      if (document.activeElement) document.activeElement.blur();
+      setTimeout(() => buscarExtra.focus(), 30);
+    }
+
+    // Enter con texto marca el primer extra encontrado; Enter vacío agrega a la orden
+    function teclaExtrasModalPOS(e) {
+      if (e.key === 'Escape') { e.preventDefault(); cerrarModalPersonalizar(); return; }
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const input = e.target;
+      if (!input.value.trim()) return confirmarAgregarAlCarrito();
+      const primero = document.querySelector('#lista-extras-pos .extra-pos:not(.hidden) .check-extra-pos');
+      if (primero) { primero.checked = !primero.checked; recalcularModalPOS(); }
+      input.value = '';
+      filtrarExtrasModalPOS();
+    }
+
+    function filtrarExtrasModalPOS() {
+      const q = normalizarPOS(document.getElementById('modal-extras-buscar').value.trim());
+      let visibles = 0;
+      document.querySelectorAll('#lista-extras-pos .extra-pos').forEach(el => {
+        const ver = !q || el.dataset.buscar.includes(q);
+        el.classList.toggle('hidden', !ver);
+        if (ver) visibles++;
+      });
+      document.getElementById('lista-extras-vacia').classList.toggle('hidden', visibles > 0);
     }
 
     function recalcularModalPOS() {
@@ -916,6 +1132,7 @@
 
       cerrarModalPersonalizar();
       actualizarCarritoPOS();
+      if (volverAlBuscadorPOS) { volverAlBuscadorPOS = false; enfocarBuscadorPOS(); }
     }
 
     function actualizarCarritoPOS() {
@@ -923,7 +1140,7 @@
       const box = document.getElementById('lista-carrito-pos');
 
       if (carritoPOS.length === 0) {
-        box.innerHTML = `<div class="text-stone-500 italic text-center py-6 text-[13px]">Orden vacía</div>`;
+        box.innerHTML = `<div class="text-stone-500 text-center py-8 text-[13px]"><i class="fa-solid fa-basket-shopping text-2xl mb-2 block text-stone-700"></i>Toca un producto o búscalo arriba</div>`;
         calcularTotalesPOS();
         return;
       }
@@ -932,21 +1149,21 @@
         const it = g.it;
         const ultimo = g.indices[g.indices.length - 1];
         return `
-        <div class="bg-neutral-950 p-2 rounded-xl border border-stone-800 flex justify-between items-start gap-2 text-xs">
-          <div class="min-w-0">
-            <div class="font-bold text-white">${g.cantidad > 1 ? `<span class="text-yellow-400">${g.cantidad}x</span> ` : ''}${it.nombre}</div>
+        <div class="bg-neutral-950 p-2 rounded-xl border border-stone-800 flex items-center gap-2 text-xs">
+          <div class="flex items-center gap-1 flex-shrink-0">
+            <button onclick="eliminarItemPOS(${ultimo})" class="w-8 h-8 rounded-lg bg-neutral-800 border border-stone-700 text-white text-base font-black hover:bg-neutral-700" title="Quitar una">−</button>
+            <span class="w-6 text-center font-black text-white text-sm">${g.cantidad}</span>
+            <button onclick="duplicarItemPOS(${ultimo})" class="w-8 h-8 rounded-lg bg-neutral-800 border border-stone-700 text-white text-base font-black hover:bg-neutral-700" title="Agregar otra igual">+</button>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="font-bold text-white text-[13px] leading-tight">${it.nombre}</div>
             ${it.extras && it.extras.length ? `<div class="text-[12px] text-yellow-400">+ ${it.extras.map(e => e.nombre).join(', ')}</div>` : ''}
             ${it.notas ? `<div class="text-[12px] text-stone-400 italic">* ${it.notas}</div>` : ''}
             ${g.cantidad > 1 ? `<div class="text-[11px] text-stone-500">$${(it.precio || 0).toLocaleString()} c/u</div>` : ''}
           </div>
-          <div class="flex flex-col items-end gap-1 flex-shrink-0">
-            <span class="font-black text-yellow-400">$${((it.precio || 0) * g.cantidad).toLocaleString()}</span>
-            <div class="flex items-center gap-1">
-              <button onclick="eliminarItemPOS(${ultimo})" class="w-7 h-7 rounded-lg bg-neutral-800 border border-stone-700 text-white font-black hover:bg-neutral-700" title="Quitar una">−</button>
-              <span class="w-6 text-center font-black text-white">${g.cantidad}</span>
-              <button onclick="duplicarItemPOS(${ultimo})" class="w-7 h-7 rounded-lg bg-neutral-800 border border-stone-700 text-white font-black hover:bg-neutral-700" title="Agregar otra igual">+</button>
-              ${g.cantidad > 1 ? `<button onclick="eliminarGrupoPOS(${ultimo})" class="text-red-400 hover:text-red-300 font-bold px-1" title="Quitar todas">✕</button>` : ''}
-            </div>
+          <div class="flex flex-col items-end gap-0.5 flex-shrink-0">
+            <span class="font-black text-white text-[13px]">$${((it.precio || 0) * g.cantidad).toLocaleString()}</span>
+            ${g.cantidad > 1 ? `<button onclick="eliminarGrupoPOS(${ultimo})" class="text-red-400 hover:text-red-300 text-[11px] font-bold" title="Quitar todas">Quitar</button>` : ''}
           </div>
         </div>`;
       }).join('');
@@ -983,8 +1200,8 @@
       modalidadActual = mod;
       ['Mesa', 'Llevar', 'Domicilio', 'Rappi'].forEach(m => {
         document.getElementById(`btn-mod-${m}`).className = m === mod 
-          ? 'py-2 rounded-xl font-bold bg-yellow-400 text-black text-center text-xs' 
-          : 'py-2 rounded-xl font-bold bg-neutral-800 border border-stone-700 text-stone-300 text-center text-xs';
+          ? 'py-2 rounded-lg font-bold bg-yellow-400 text-black text-center text-xs'
+          : 'py-2 rounded-lg font-bold text-stone-400 hover:text-white text-center text-xs';
       });
 
       const selMesa = document.getElementById('sel-mesa-pos');
@@ -992,15 +1209,15 @@
       const lbl = document.getElementById('lbl-campo-destino');
 
       if (mod === 'Mesa') {
-        lbl.innerText = 'Número de Mesa:';
+        lbl.innerText = 'Mesa';
         selMesa.classList.remove('hidden');
         inputDir.classList.add('hidden');
       } else if (mod === 'Domicilio') {
-        lbl.innerText = 'Dirección de Entrega:';
+        lbl.innerText = 'Dirección';
         selMesa.classList.add('hidden');
         inputDir.classList.remove('hidden');
       } else {
-        lbl.innerText = 'Observación / Nota:';
+        lbl.innerText = mod === 'Rappi' ? 'Orden' : 'Nota';
         selMesa.classList.add('hidden');
         inputDir.classList.remove('hidden');
         inputDir.placeholder = mod === 'Rappi' ? 'Código de orden Rappi' : 'Para llevar en barra';
@@ -1020,8 +1237,8 @@
         const id = `btn-pago-${m}`;
         const match = (m === 'Nequi' && metodo.includes('Nequi')) || (m === metodo);
         document.getElementById(id).className = match
-          ? 'py-2 rounded-xl bg-yellow-400 text-black text-center'
-          : 'py-2 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 text-center';
+          ? 'py-2.5 rounded-xl bg-yellow-400 text-black text-center'
+          : 'py-2.5 rounded-xl bg-neutral-800 border border-stone-700 text-stone-300 hover:text-white text-center';
       });
       document.getElementById('box-efectivo-pos').classList.toggle('hidden', metodo !== 'Efectivo');
       document.getElementById('box-rappi-pos').classList.toggle('hidden', metodo !== 'Rappi');
@@ -1094,6 +1311,7 @@
       input.value = '';
       mensajeDescuentoPOS('', true);
       calcularTotalesPOS();
+      cerrarPanelPOS('descuento');
     }
 
     function quitarDescuentoPOS() {
@@ -1119,6 +1337,11 @@
       document.getElementById('pos-descuento-form').classList.toggle('hidden', conDescuento || metodoPagoActual === 'Pauta');
       document.getElementById('pos-descuento-etiqueta').innerText = textoDescuentoPOS();
       document.getElementById('pos-descuento').innerText = `-$${descuento.toLocaleString()}`;
+      document.getElementById('pos-fila-descuento').classList.toggle('hidden', !conDescuento);
+      document.getElementById('pos-fila-descuento-etiqueta').innerText = textoDescuentoPOS();
+      document.getElementById('pos-fila-descuento-monto').innerText = `-$${descuento.toLocaleString()}`;
+      document.getElementById('pos-total-boton').innerText = carritoPOS.length ? `$${total.toLocaleString()}` : '';
+      actualizarBarraInferiorPOS();
       actualizarCambioPOS();
       pintarResumenDivididoPOS();
     }
@@ -1539,7 +1762,7 @@
         if (el) el.disabled = bloquear;
       });
       document.getElementById('box-editando-pos').classList.toggle('hidden', !bloquear);
-      document.getElementById('lbl-btn-cobrar').innerText = bloquear ? 'Guardar cambios' : 'Cobrar e Imprimir Comanda';
+      document.getElementById('lbl-btn-cobrar').innerText = bloquear ? 'Guardar cambios' : 'Cobrar';
     }
 
     function limpiarComandaPOS() {
