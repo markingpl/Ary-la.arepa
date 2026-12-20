@@ -913,17 +913,17 @@
       grid.innerHTML = lista.map(({ cat, idx, it }) => {
         const descCoincide = q && it.desc && !normalizarPOS(it.nombre).includes(q) && normalizarPOS(it.desc).includes(q);
         return `
-        <div onclick="seleccionarProductoPOS('${cat}', ${idx})" class="bg-neutral-900 border border-stone-800 hover:border-yellow-400 p-2 rounded-2xl flex flex-col cursor-pointer transition shadow group">
-          <div class="w-full h-24 mb-2 rounded-xl overflow-hidden bg-neutral-950 flex items-center justify-center relative">
+        <div onclick="seleccionarProductoPOS('${cat}', ${idx})" class="bg-neutral-900 border-2 border-stone-700 hover:border-yellow-400 p-2 rounded-2xl flex flex-col cursor-pointer transition shadow group">
+          <div class="w-full aspect-square mb-2 rounded-xl overflow-hidden border border-stone-700 bg-neutral-950 flex items-center justify-center relative">
             ${it.img
               ? `<img src="${it.img}" onerror="imagenProductoFallback(this)" loading="lazy" class="w-full h-full object-cover">`
-              : `<i class="fa-solid ${icono[cat]} text-3xl ${cat === 'extras' ? 'text-green-400/70' : 'text-sky-300/70'}"></i>`}
-            ${cat === 'extras' ? '<span class="absolute top-1.5 left-1.5 bg-green-500 text-black text-[10px] font-black px-1.5 rounded">EXTRA</span>' : ''}
+              : `<i class="fa-solid ${icono[cat]} text-5xl ${cat === 'extras' ? 'text-green-400/70' : 'text-sky-300/70'}"></i>`}
+            ${cat === 'extras' ? '<span class="absolute top-1.5 left-1.5 bg-green-500 text-black text-[11px] font-black px-1.5 rounded">EXTRA</span>' : ''}
           </div>
-          <h4 class="font-bold text-sm text-white leading-tight line-clamp-2 px-0.5">${resaltarPOS(it.nombre, q)}</h4>
-          ${descCoincide ? `<p class="text-[11px] text-stone-400 line-clamp-2 mt-0.5 px-0.5">${resaltarPOS(it.desc, q)}</p>` : ''}
+          <h4 class="font-extrabold text-base text-white leading-tight line-clamp-2 px-0.5">${resaltarPOS(it.nombre, q)}</h4>
+          ${descCoincide ? `<p class="text-xs text-stone-400 line-clamp-2 mt-0.5 px-0.5">${resaltarPOS(it.desc, q)}</p>` : ''}
           <div class="mt-auto pt-1 px-0.5">
-            <span class="text-sm font-black text-yellow-400">$${(it.precio || 0).toLocaleString()}</span>
+            <span class="text-lg font-black text-yellow-400">$${(it.precio || 0).toLocaleString()}</span>
           </div>
         </div>`;
       }).join('');
