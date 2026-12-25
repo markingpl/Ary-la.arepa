@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/vendor/tailwind.css">
   <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
   <script src="/dinero.js"></script>
+  <script src="/excel-resumen.js"></script>
   <script src="/vendor/chartjs/chart.umd.min.js"></script>
   <script src="/vendor/xlsx/xlsx.full.min.js"></script>
 
@@ -174,8 +175,11 @@
               <button onclick="cambiarModoVista('reportes','tabla')" id="btn-v-reportes-tabla" class="px-3 py-1.5 rounded-lg"><i class="fa-solid fa-table mr-1"></i>Tabla</button>
               <button onclick="cambiarModoVista('reportes','lista')" id="btn-v-reportes-lista" class="px-3 py-1.5 rounded-lg"><i class="fa-solid fa-list mr-1"></i>Lista</button>
             </div>
-            <button onclick="exportarExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-lg">
-              <i class="fa-solid fa-file-excel"></i> Descargar Excel (.xlsx)
+            <button onclick="exportarExcelResumen()" title="Totales por arepa y tipo de producto, con gráficas" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-lg">
+              <i class="fa-solid fa-chart-column"></i> Excel resumen
+            </button>
+            <button onclick="exportarExcel()" title="Una fila por cada venta" class="bg-neutral-800 hover:bg-neutral-700 border border-stone-700 text-stone-300 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-2">
+              <i class="fa-solid fa-file-excel"></i> Excel detallado
             </button>
           </div>
         </div>
@@ -282,7 +286,7 @@
         <div class="flex flex-wrap justify-between items-center gap-4 bg-neutral-900 border border-stone-800 p-4 rounded-2xl">
           <div>
             <h1 class="text-2xl font-black text-yellow-400">Historial de Cierres de Caja</h1>
-            <p class="text-xs text-stone-400">Cada turno cerrado en la caja: cajero, base, ventas por forma de pago y efectivo esperado.</p>
+            <p class="text-xs text-stone-400">Cada turno de caja: cajero, base, ventas por forma de pago y efectivo esperado. También salen las ventas que quedaron sin cierre.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <label class="flex items-center gap-2 bg-neutral-800 border border-stone-700 px-3 py-1.5 rounded-xl text-xs font-bold text-stone-300">
@@ -1780,7 +1784,7 @@
     }
     const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const fmtDinero = n => '$' + (Number(n) || 0).toLocaleString('es-CO');
-    const fmtCelda = (v, tipo) => tipo === 'dinero' ? fmtDinero(v) : tipo === 'pct' ? `${v}%` : escHtml(v);
+    const fmtCelda = (v, tipo) => v === null ? '<span class="text-stone-500">—</span>' : tipo === 'dinero' ? fmtDinero(v) : tipo === 'pct' ? `${v}%` : escHtml(v);
 
     const modosVista = {
       reportes: localStorage.getItem('modoVista-reportes') || 'grafico',
@@ -1863,9 +1867,31 @@
       const m = String(c.fecha || '').match(/(\d+)\/(\d+)\/(\d+)/);
       return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
     }
+    // Una caja abierta de un día para otro sale en todos los días en que tuvo ventas
+    const cubreDia = (c, dia) => diaCierre(c) === dia || (c.ventasPorDia || []).some(d => d.dia === dia);
+    const rappiNetoDe = c => (Number(c.ventasRappi) || 0) - (Number(c.comisionRappi) || 0);
+    const diaCorto = k => k.split('-').reverse().slice(0, 2).map(Number).join('/');
+    const SITUACIONES = {
+      'abierto': ['Turno abierto ahora', 'bg-green-900/60 border-green-600 text-green-300'],
+      'otro-equipo': ['Abierto en otro equipo', 'bg-sky-900/60 border-sky-600 text-sky-300'],
+      'sin-cierre': ['Nunca se cerró', 'bg-red-950 border-red-600 text-red-300'],
+      'sin-turno': ['Ventas sin turno de caja', 'bg-red-950 border-red-600 text-red-300']
+    };
+    // Si las ventas son de otro día distinto al de apertura, se dice de cuáles
+    function textoDiasVenta(c) {
+      const dias = c.ventasPorDia || [];
+      if (!dias.length || (dias.length === 1 && dias[0].dia === diaCierre(c))) return '';
+      return dias.map(d => `${diaCorto(d.dia)}: ${fmtDinero(d.total)}`).join(' · ');
+    }
+    function cierreTexto(c) {
+      if (c.situacion) return SITUACIONES[c.situacion][0];
+      return `${c.fechaCierre && c.fechaCierre !== c.fecha ? c.fechaCierre + ' ' : ''}${c.horaCierre || '-'}`;
+    }
+
     function renderCierresCaja() {
       const dia = document.getElementById('filtro-dia-cierres').value;
-      const lista = (cierresCaja || []).filter(c => !dia || diaCierre(c) === dia);
+      const lista = (cierresCaja || []).filter(c => !dia || cubreDia(c, dia));
+      const cerrados = lista.filter(c => !c.situacion).length;
       const sumar = campo => lista.reduce((a, c) => a + (Number(c[campo]) || 0), 0);
 
       const kpi = (titulo, valor, color, sub) => `<div class="bg-neutral-900 border border-stone-800 p-5 rounded-2xl">
@@ -1873,7 +1899,7 @@
         <div class="text-2xl font-black ${color} mt-2">${valor}</div>
         <div class="text-[12px] text-stone-500 mt-1">${sub}</div></div>`;
       document.getElementById('kpis-cierres').innerHTML =
-        kpi('Turnos cerrados', lista.length, 'text-white', dia ? textoDia(dia) : 'Todos los días') +
+        kpi('Turnos cerrados', cerrados, 'text-white', (dia ? textoDia(dia) : 'Todos los días') + (lista.length > cerrados ? ` · <span class="text-red-300">${lista.length - cerrados} sin cierre</span>` : '')) +
         kpi('Total vendido', fmtDinero(sumar('totalVentas')), 'text-green-400', `${sumar('totalPedidos')} pedidos`) +
         kpi('Efectivo', fmtDinero(sumar('ventasEfectivo')), 'text-yellow-400', `Base total ${fmtDinero(sumar('baseInicial'))}`) +
         kpi('Nequi / Digital', fmtDinero(sumar('ventasDigital')), 'text-fuchsia-400', `Rappi ${fmtDinero(sumar('ventasRappi'))} (comisión -${fmtDinero(sumar('comisionRappi'))}) · ${sumar('ventasPauta')} pautas`);
@@ -1899,7 +1925,7 @@
             datasets: [
               { label: 'Efectivo', data: orden.map(c => Number(c.ventasEfectivo) || 0), backgroundColor: '#22c55e', borderRadius: 4 },
               { label: 'Nequi / Digital', data: orden.map(c => Number(c.ventasDigital) || 0), backgroundColor: '#c026d3', borderRadius: 4 },
-              { label: 'Rappi', data: orden.map(c => Number(c.ventasRappi) || 0), backgroundColor: '#f97316', borderRadius: 4 }
+              { label: 'Rappi (sin comisión)', data: orden.map(rappiNetoDe), backgroundColor: '#f97316', borderRadius: 4 }
             ]
           },
           options: {
@@ -1916,11 +1942,13 @@
 
       if (modo === 'tabla') {
         cont.innerHTML = `<div class="bg-neutral-900 border border-stone-800 p-4 rounded-2xl">${htmlTablaDatos({
-          columnas: ['Fecha', 'Cajero', 'Apertura', 'Cierre', 'Base', 'Efectivo', 'Nequi / Digital', 'Rappi', 'Comisión Rappi', 'Pautas', 'Pedidos', 'Total ventas', 'Efectivo esperado'],
-          tipos: ['txt', 'txt', 'txt', 'txt', 'dinero', 'dinero', 'dinero', 'dinero', 'dinero', 'num', 'num', 'dinero', 'dinero'],
-          filas: lista.map(c => [c.fecha || '-', c.cajero || '-', c.horaApertura || '-', c.horaCierre || '-', c.baseInicial, c.ventasEfectivo, c.ventasDigital, c.ventasRappi, c.comisionRappi || 0, c.ventasPauta || 0, c.totalPedidos || 0, c.totalVentas, c.totalEnCajaEsperado ?? c.totalCajaEsperado]),
-          total: [4, 5, 6, 7, 8, 9, 10, 11, 12]
-        }).replace('max-h-80', 'max-h-[65vh]')}</div>`;
+          columnas: ['Fecha', 'Cajero', 'Apertura', 'Cierre', 'Ventas de', 'Pedidos', 'Total ventas', 'Efectivo esperado', 'Base', 'Efectivo', 'Nequi / Digital', 'Rappi', 'Comisión Rappi', 'Contado', 'Diferencia', 'Pautas', 'Cancelados'],
+          tipos: ['txt', 'txt', 'txt', 'txt', 'txt', 'num', 'dinero', 'dinero', 'dinero', 'dinero', 'dinero', 'dinero', 'dinero', 'dinero', 'dinero', 'num', 'num'],
+          filas: lista.map(c => [c.fecha || '-', c.cajero || '-', c.horaApertura || '-', cierreTexto(c), textoDiasVenta(c) || c.fecha || '-', c.totalPedidos || 0, c.totalVentas || 0, c.totalEnCajaEsperado ?? c.totalCajaEsperado ?? null,
+            c.baseInicial ?? null, c.ventasEfectivo || 0, c.ventasDigital || 0, c.ventasRappi || 0, c.comisionRappi || 0, c.nextar ? c.nextar.efectivoContado ?? null : null, c.nextar ? c.nextar.diferencia ?? null : null, c.ventasPauta || 0, c.cancelados ?? null]),
+          total: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        }).replace('max-h-80', 'max-h-[65vh]')}
+          <p class="text-[12px] text-stone-500 mt-2"><i class="fa-solid fa-arrows-left-right mr-1"></i>Desliza la tabla hacia los lados para ver todas las columnas, o usa "Lista" para ver cada cierre completo.</p></div>`;
         return;
       }
 
@@ -1930,22 +1958,24 @@
         <div class="bg-neutral-900 border border-stone-800 rounded-2xl p-5">
           <div class="flex flex-wrap justify-between items-center gap-2 border-b border-stone-800 pb-3 mb-3">
             <div>
-              <div class="font-black text-yellow-400 text-lg"><i class="fa-solid fa-cash-register mr-1"></i> ${escHtml(c.fecha || '-')}</div>
-              <div class="text-xs text-stone-400">Cajero: <b class="text-white">${escHtml(c.cajero || '-')}</b> · Abrió ${escHtml(c.horaApertura || '-')} · Cerró ${escHtml(c.horaCierre || '-')}</div>
+              <div class="font-black text-yellow-400 text-lg"><i class="fa-solid fa-cash-register mr-1"></i> ${escHtml(c.fecha || '-')}${c.situacion ? ` <span class="ml-1 px-2 py-0.5 rounded-full border text-[12px] align-middle ${SITUACIONES[c.situacion][1]}">${SITUACIONES[c.situacion][0]}</span>` : ''}</div>
+              <div class="text-xs text-stone-400">Cajero: <b class="text-white">${escHtml(c.cajero || '-')}</b> · Abrió ${escHtml(c.horaApertura || '-')}${c.situacion ? '' : ` · Cerró ${escHtml(cierreTexto(c))}`}</div>
+              ${textoDiasVenta(c) ? `<div class="text-xs text-amber-300 mt-0.5"><i class="fa-regular fa-calendar-days mr-1"></i>Ventas por día: ${textoDiasVenta(c)}</div>` : ''}
             </div>
             <div class="text-right">
               <div class="text-[12px] text-stone-500 uppercase font-bold">Total ventas</div>
               <div class="text-2xl font-black text-green-400">${fmtDinero(c.totalVentas)}</div>
             </div>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 text-sm">
-            ${dato('Base', fmtDinero(c.baseInicial))}
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-sm">
+            ${dato('Base', c.baseInicial == null ? '—' : fmtDinero(c.baseInicial))}
             ${dato('Efectivo', fmtDinero(c.ventasEfectivo), 'text-yellow-400')}
             ${dato('Nequi / Digital', fmtDinero(c.ventasDigital), 'text-fuchsia-400')}
             ${dato('Rappi', fmtDinero(c.ventasRappi) + (c.comisionRappi ? ` (neto ${fmtDinero(c.ventasRappiNeto ?? (c.ventasRappi - c.comisionRappi))})` : ''), 'text-orange-400')}
             ${dato('Pautas', c.ventasPauta || 0)}
             ${dato('Pedidos', c.totalPedidos || 0)}
-            ${dato('Efectivo esperado', fmtDinero(c.totalEnCajaEsperado ?? c.totalCajaEsperado), 'text-green-400')}
+            ${dato('Cancelados', c.cancelados ?? '—')}
+            ${dato('Efectivo esperado', (c.totalEnCajaEsperado ?? c.totalCajaEsperado) == null ? '—' : fmtDinero(c.totalEnCajaEsperado ?? c.totalCajaEsperado), 'text-green-400')}
           </div>
           ${c.nextar ? `<div class="mt-3 pt-3 border-t border-stone-800 text-xs text-stone-400 flex flex-wrap gap-x-4 gap-y-1">
             <span class="text-sky-400 font-bold"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Importado de Nextar (caja ${c.nextar.caja})</span>
@@ -2035,7 +2065,7 @@
           if (esBebida) {
             conteoBebidas[it.nombre] = (conteoBebidas[it.nombre] || 0) + 1;
           } else if (esArepa(it)) {
-            conteoProds[it.nombre] = (conteoProds[it.nombre] || 0) + 1;
+            conteoProds[nombreArepa(it)] = (conteoProds[nombreArepa(it)] || 0) + 1;
           }
         });
       });
@@ -2056,9 +2086,13 @@
 
     // Una arepa es un item cuyo nombre está en el menú de arepas (no extras ni bebidas)
     function esArepa(it) {
-      const n = String(it && it.nombre || '').toLowerCase();
-      if (!n || n.startsWith('extra:')) return false;
-      return (DB_LOCAL.productos || []).some(p => String(p.nombre).toLowerCase() === n);
+      // Igual que el Excel: también cuentan las que ya no están en el menú
+      return Boolean(it && it.nombre) && ['Arepas', 'Mini arepas', 'Combos'].includes(ExcelResumen.tipoDe(it, DB_LOCAL));
+    }
+    function nombreArepa(it) {
+      const n = ExcelResumen.limpio(it.nombre);
+      const enMenu = (DB_LOCAL.productos || []).find(x => ExcelResumen.limpio(x.nombre) === n);
+      return enMenu ? enMenu.nombre : n.charAt(0).toUpperCase() + n.slice(1);
     }
 
     let chartV = null, chartH = null, chartBeb = null, chartPag = null, chartArepas = null;
@@ -2069,7 +2103,7 @@
       (DB_LOCAL.productos || []).forEach(p => conteo[p.nombre] = 0);
       pedidosFiltrados.forEach(p => (p.items || []).forEach(it => {
         if (!esArepa(it)) return;
-        const nombreMenu = DB_LOCAL.productos.find(x => String(x.nombre).toLowerCase() === it.nombre.toLowerCase()).nombre;
+        const nombreMenu = nombreArepa(it);
         conteo[nombreMenu] = (conteo[nombreMenu] || 0) + 1;
       }));
       const orden = Object.entries(conteo).sort((a, b) => b[1] - a[1]);
@@ -2977,6 +3011,31 @@
       document.getElementById('sync-key').value = '';
       await cargarEstadoSync();
       alert(data.enLinea ? '✓ Conectado a la nube y sincronizado.' : `Configuración guardada, pero no se pudo conectar: ${data.ultimoError || 'revisa la URL y la clave'}. Se reintentará automáticamente.`);
+    }
+
+    function textoPeriodo() {
+      const hoy = claveDia(Date.now());
+      if (periodoSeleccionado === 'hoy') return textoDia(hoy);
+      if (periodoSeleccionado === 'dia') return textoDia(document.getElementById('filtro-dia-reportes').value);
+      const tiempos = pedidosFiltrados.map(p => Number(p.timestamp) || Date.now());
+      const desde = tiempos.reduce((a, b) => Math.min(a, b)), hasta = tiempos.reduce((a, b) => Math.max(a, b));
+      const nombre = { '7dias': 'Últimos 7 días', mes: 'Este mes', todo: 'Todo el historial' }[periodoSeleccionado] || '';
+      return `${nombre}: del ${textoDia(claveDia(desde)).toLowerCase()} al ${textoDia(claveDia(hasta)).toLowerCase()}`;
+    }
+
+    // Resumen por cantidades y tipo de producto, del periodo que se está viendo
+    function exportarExcelResumen() {
+      if (!pedidosFiltrados.length) return alert('No hay ventas en este periodo.');
+      const datos = ExcelResumen.crear({ pedidos: pedidosFiltrados, menu: DB_LOCAL, periodo: textoPeriodo(), netoDe });
+      const url = URL.createObjectURL(new Blob([datos], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const a = document.createElement('a');
+      const dia = periodoSeleccionado === 'dia' ? document.getElementById('filtro-dia-reportes').value : claveDia(Date.now());
+      a.href = url;
+      a.download = `Resumen_ventas_${{ '7dias': '7_dias_', mes: 'mes_', todo: 'todo_' }[periodoSeleccionado] || ''}${dia}.xlsx`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
     }
 
     function exportarExcel() {

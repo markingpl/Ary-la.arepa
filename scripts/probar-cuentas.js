@@ -102,6 +102,29 @@ async function correr() {
   await pedir('PUT', `/api/pedidos/${w2.id}`, { items: [item('Campesina', 26000), item('Agua', 2000)] });
   igual('editar un pedido web de un turno cerrado corrige ese cierre', (await cierreDe(c.id)).totalVentas, c.totalVentas);
 
+  console.log('\n— Historial de cierres —');
+  const ayer = Date.now() - 24 * 60 * 60 * 1000;
+  const iso = ts => new Date(ts).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+  const viejo = (id, turnoId, timestamp, precio, extra) => ({ id, numero: '#' + id, turnoId, timestamp, items: [item('Campesina', precio)], subtotal: precio, total: precio, metodoPago: 'Efectivo', modalidad: 'Mesa 1', estado: 'ENTREGADO', ...extra });
+  await pedir('POST', '/api/admin/importar-pedidos', {
+    pedidos: [
+      viejo('v1', `TURNO-${ayer - 9e8}`, ayer - 9e8, 20000),                       // turno que nunca se cerró
+      viejo('v2', null, ayer - 18e8, 15000),                                       // sin turno
+      viejo('v3', 'TURNO-viejo', ayer - 27e8, 10000),                              // un cierre que cubre dos días
+      viejo('v4', 'TURNO-viejo', ayer - 27e8 + 864e5, 20000, { modalidad: 'Rappi', metodoPago: 'Rappi' })
+    ],
+    cierres: [{ id: 'TURNO-viejo', aperturaTs: ayer - 27e8, cierreTs: ayer - 27e8 + 9e7, baseInicial: 1000, ventasEfectivo: 10000, ventasDigital: 0, ventasRappi: 20000, totalVentas: 30000 }]
+  });
+  const historial = (await pedir('GET', '/api/caja/historial')).lista;
+  igual('sale el turno que nunca se cerró', historial.filter(h => h.situacion === 'sin-cierre').map(h => h.totalVentas), [20000]);
+  igual('salen las ventas sin turno', historial.filter(h => h.situacion === 'sin-turno').map(h => h.totalVentas), [15000]);
+  const hv = historial.find(h => h.id === 'TURNO-viejo');
+  igual('un cierre viejo sin comisión de Rappi la muestra', [hv.comisionRappi, hv.totalVentas, hv.totalPedidos], [4000, 26000, 2]);
+  igual('un cierre de dos días dice cuánto se vendió cada día', hv.ventasPorDia.map(d => [d.dia, d.total]), [[iso(ayer - 27e8), 10000], [iso(ayer - 27e8 + 864e5), 16000]]);
+  const todos = (await pedir('GET', '/api/pedidos')).lista.filter(p => p.estado !== 'CANCELADO');
+  igual('el historial de caja suma lo mismo que todos los pedidos', historial.reduce((s, h) => s + h.totalVentas, 0),
+    todos.reduce((s, p) => s + p.total - (p.id === 'v4' ? 4000 : p.comisionRappi || 0), 0));
+
   console.log('\n— Sincronización entre equipos —');
   const Pagos = require('../pagos');
   igual('un pedido que dejó de estar dividido no conserva las partes viejas',

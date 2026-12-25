@@ -1141,7 +1141,7 @@ app.post('/api/cajero/login', (req, res) => {
 
 // CAJA
 const horaCO = () => new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' });
-const fechaCO = () => new Date().toLocaleDateString('es-CO', { timeZone: 'America/Bogota' });
+const fechaCO = (ts = Date.now()) => new Date(ts).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' });
 // AAAA-MM-DD en hora de Colombia (toISOString usa la hora de Londres: desde las 7 p. m. ya es "mañana")
 function fechaISOCO(ts = Date.now()) { return new Date(ts).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); }
 
@@ -1177,8 +1177,8 @@ function perteneceATurno(p, turno) {
   return t >= (turno.desdeTs || turno.aperturaTs) && (!turno.cierreTs || t < turno.cierreTs);
 }
 
-function calcularResumenTurno(turno) {
-  const pedidosTurno = (DB.pedidos || []).filter(p => p && !esDeNextar(p) && p.estado !== 'CANCELADO' && perteneceATurno(p, turno));
+function calcularResumenTurno(turno, pedidos) {
+  const pedidosTurno = pedidos || (DB.pedidos || []).filter(p => p && !esDeNextar(p) && p.estado !== 'CANCELADO' && perteneceATurno(p, turno));
 
   const r = { efectivo: 0, digital: 0, rappi: 0, pauta: 0, comisionRappi: 0 };
   const pctsRappi = new Set();
@@ -1285,7 +1285,83 @@ app.post('/api/caja/cerrar', (req, res) => {
   res.json({ ok: true, resumenCierre: turnoCerrado });
 });
 
-app.get('/api/caja/historial', (req, res) => res.json(DB.historialTurnos || []));
+// Historial de caja para el administrador. No cambia lo guardado; agrega lo que faltaba ver:
+// - los días que cubre cada cierre (una caja puede quedar abierta de un día para otro)
+// - la comisión de Rappi en cierres viejos que se guardaron sin ella
+// - ventas que no tienen cierre: el turno abierto, turnos que nunca se cerraron y
+//   pedidos hechos sin caja abierta
+function historialDeCaja() {
+  const cierres = (DB.historialTurnos || []).filter(c => c && c.id);
+  const abierto = DB.turnoActual;
+  const conHora = [abierto, ...cierres.filter(c => String(c.id).startsWith('TURNO-'))].filter(Boolean);
+  const grupos = new Map();
+  (DB.pedidos || []).forEach(p => {
+    if (!p || esDeNextar(p)) return;
+    const turno = p.turnoId ? null : conHora.find(t => perteneceATurno(p, t));
+    const id = p.turnoId || (turno ? turno.id : `DIA-${fechaISOCO(Number(p.timestamp))}`);
+    if (!grupos.has(id)) grupos.set(id, { validos: [], cancelados: 0 });
+    if (p.estado === 'CANCELADO') grupos.get(id).cancelados++;
+    else grupos.get(id).validos.push(p);
+  });
+
+  const ventasPorDia = pedidos => {
+    const dias = {};
+    pedidos.forEach(p => {
+      const k = fechaISOCO(Number(p.timestamp));
+      const d = dias[k] = dias[k] || { dia: k, pedidos: 0, total: 0 };
+      d.pedidos++;
+      d.total += (Number(p.total) || 0) - comisionRappiDe(p);
+    });
+    return Object.values(dias).sort((a, b) => (a.dia < b.dia ? -1 : 1));
+  };
+
+  const lista = cierres.map(c => {
+    const g = grupos.get(c.id);
+    const r = { ...c };
+    if (c.cierreTs && !c.nextar) r.fechaCierre = fechaCO(Number(c.cierreTs));
+    if (!g) return r;
+    r.cancelados = g.cancelados;
+    r.ventasPorDia = ventasPorDia(g.validos);
+    if (c.comisionRappi === undefined || c.totalPedidos === undefined) {
+      // Solo se completa si los pedidos suman exactamente lo que se guardó al cerrar
+      const calc = calcularResumenTurno(c, g.validos);
+      const guardado = (Number(c.ventasEfectivo) || 0) + (Number(c.ventasDigital) || 0) + (Number(c.ventasRappi) || 0);
+      if (calc.totalVentasBruto === guardado) Object.assign(r, calc);
+    }
+    return r;
+  });
+
+  const conCierre = new Set(cierres.map(c => c.id));
+  if (abierto && !conCierre.has(abierto.id) && !grupos.has(abierto.id)) grupos.set(abierto.id, { validos: [], cancelados: 0 });
+  grupos.forEach((g, id) => {
+    if (conCierre.has(id)) return;
+    const esActual = Boolean(abierto && abierto.id === id);
+    if (!g.validos.length && !esActual) return;
+    const tiempos = g.validos.map(p => Number(p.timestamp) || 0);
+    const web = DB.turnoWeb && DB.turnoWeb.id === id ? DB.turnoWeb : null; // abierto en la página en línea
+    const turno = esActual ? abierto : web;
+    const marca = String(id).match(/^TURNO-(\d{13})$/);
+    const ts = turno ? turno.aperturaTs : marca ? Number(marca[1]) : Math.min(...tiempos);
+    const r = {
+      ...calcularResumenTurno(turno || {}, g.validos),
+      id, aperturaTs: ts, fecha: fechaCO(ts),
+      horaApertura: turno || marca ? new Date(ts).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' }) : '',
+      cajero: (turno && turno.cajero) || (g.validos.find(p => p.cajero) || {}).cajero || '',
+      baseInicial: turno ? turno.baseInicial : null,
+      cancelados: g.cancelados,
+      ventasPorDia: ventasPorDia(g.validos),
+      // Con ventas recientes puede seguir abierto en otro equipo
+      situacion: esActual ? 'abierto'
+        : web || (marca && Date.now() - Math.max(...tiempos) < 18 * 60 * 60 * 1000) ? 'otro-equipo'
+        : marca ? 'sin-cierre' : 'sin-turno'
+    };
+    if (!turno) { r.totalEnCajaEsperado = null; r.totalCajaEsperado = null; } // no se sabe la base
+    lista.push(r);
+  });
+  return lista.sort((a, b) => (Number(b.aperturaTs) || 0) - (Number(a.aperturaTs) || 0));
+}
+
+app.get('/api/caja/historial', (req, res) => res.json(historialDeCaja()));
 
 // SINCRONIZACIÓN CON LA NUBE
 app.get('/api/sync/estado', (req, res) => {
