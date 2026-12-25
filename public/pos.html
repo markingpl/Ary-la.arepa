@@ -791,7 +791,7 @@
     }
 
     async function ejecutarCierreCaja() {
-      if (!confirm('¿Deseas cerrar definitivamente este turno de caja?')) return;
+      if (!confirm('¿Deseas cerrar definitivamente este turno de caja?\n\nLos pedidos que sigan pendientes en cocina quedarán como entregados.')) return;
       const res = await fetch('/api/caja/cerrar', { method: 'POST' });
       const data = await res.json();
       if (!data.ok) return alert(data.error || 'No se pudo cerrar la caja.');
@@ -801,6 +801,7 @@
       turnoActual = null;
       document.getElementById('box-datos-arqueo').innerHTML =
         `<div class="text-center font-black text-green-400 text-sm pb-1">✓ TURNO CERRADO</div>` +
+        (ultimoCierre.pedidosCompletados ? `<div class="text-center text-stone-300 text-xs pb-1">Pedidos pendientes marcados como entregados: <b class="text-white">${ultimoCierre.pedidosCompletados}</b></div>` : '') +
         htmlResumenCaja(ultimoCierre, ultimoCierre);
       document.getElementById('btn-cerrar-turno').classList.add('hidden');
       document.getElementById('btn-imprimir-cierre').classList.remove('hidden');

@@ -1252,6 +1252,21 @@ app.get('/api/caja/resumen', (req, res) => {
   res.json({ turnoActivo: true, turno: DB.turnoActual, ...calcularResumenTurno(DB.turnoActual) });
 });
 
+// Al cerrar la caja, lo que quedó sin marcar en cocina pasa a ENTREGADO: los pedidos de
+// ese turno y los viejos que nadie marcó (más de 12 horas). No cambia ningún valor, y los
+// pedidos recientes de otro turno que siga abierto en otro equipo no se tocan.
+function completarPendientes(turno) {
+  const viejo = Date.now() - 12 * 60 * 60 * 1000;
+  const pendientes = (DB.pedidos || []).filter(p => p && !esDeNextar(p) && esActivo(p) &&
+    (perteneceATurno(p, turno) || Number(p.timestamp) < viejo));
+  if (!pendientes.length) return 0;
+  pendientes.forEach(p => { p.estado = 'ENTREGADO'; });
+  guardarArchivoLocal();
+  sync.marcarPedidos(pendientes.map(p => p.id));
+  pendientes.forEach(p => io.emit('estado-actualizado', { id: p.id, nuevoEstado: 'ENTREGADO', pedido: p }));
+  return pendientes.length;
+}
+
 app.post('/api/caja/cerrar', (req, res) => {
   if (!DB.turnoActual) return res.status(400).json({ ok: false, error: 'Sin turno' });
   const turnoCerrado = {
@@ -1261,6 +1276,7 @@ app.post('/api/caja/cerrar', (req, res) => {
     cierreTs: Date.now(),
     estado: 'CERRADA'
   };
+  turnoCerrado.pedidosCompletados = completarPendientes(DB.turnoActual);
   if (!Array.isArray(DB.historialTurnos)) DB.historialTurnos = [];
   DB.historialTurnos.unshift(turnoCerrado);
   DB.turnoActual = null;

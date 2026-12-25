@@ -90,7 +90,12 @@ async function correr() {
   const pedidos = (await pedir('GET', '/api/pedidos')).lista.filter(p => p.estado !== 'CANCELADO');
   const neto = pedidos.reduce((s, p) => s + p.total - (p.comisionRappi || 0), 0);
   igual('el total de la caja es igual a la suma de los pedidos', antes.totalVentas, neto);
+  const cancelado = await venta({ items: [item('Agua', 2000)] });
+  await pedir('POST', `/api/pedidos/${cancelado.id}/cancelar`, { motivo: 'prueba' });
+  const pendientes = (await pedir('GET', '/api/pedidos?activos=1')).lista.length;
   const c = (await pedir('POST', '/api/caja/cerrar')).resumenCierre;
+  igual('al cerrar, cocina queda sin pedidos pendientes', [c.pedidosCompletados, (await pedir('GET', '/api/pedidos?activos=1')).lista.length], [pendientes, 0]);
+  igual('un pedido cancelado sigue cancelado', (await pedir('GET', `/api/pedido/${cancelado.id}`)).estado, 'CANCELADO');
   igual('el cierre guarda lo mismo que mostraba la caja', c.totalVentas, antes.totalVentas);
   await pedir('POST', `/api/pedidos/${varios[0].id}/cancelar`, { motivo: 'prueba' });
   igual('cancelar un pedido de un turno cerrado corrige ese cierre', (await cierreDe(c.id)).totalVentas, c.totalVentas - 2000);
