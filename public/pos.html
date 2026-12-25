@@ -6,6 +6,7 @@
   <title>POS Caja - Ary la arepa</title>
   
   <link rel="stylesheet" href="/vendor/tailwind.css">
+  <script src="/dinero.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
   <link href="/vendor/fonts.css" rel="stylesheet">
@@ -92,7 +93,7 @@
 
       <div class="text-left text-xs">
         <label class="block font-bold text-stone-300 mb-1">Base en Efectivo ($ COP) *</label>
-        <input type="number" id="input-base-inicial" value="50000" class="w-full bg-neutral-800 border border-stone-700 p-3 rounded-xl text-green-400 font-black text-center text-xl">
+        <input type="text" inputmode="numeric" data-dinero id="input-base-inicial" value="50.000" class="w-full bg-neutral-800 border border-stone-700 p-3 rounded-xl text-green-400 font-black text-center text-xl">
       </div>
 
       <button onclick="confirmarAperturaCaja()" class="w-full bg-green-500 hover:bg-green-400 text-black py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider shadow-lg transition">
@@ -727,7 +728,7 @@
     }
 
     async function confirmarAperturaCaja() {
-      const baseInicial = parseFloat(document.getElementById('input-base-inicial').value) || 0;
+      const baseInicial = leerMonto(document.getElementById('input-base-inicial').value);
       const res = await fetch('/api/caja/abrir', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -923,7 +924,7 @@
           <h4 class="font-extrabold text-base text-white leading-tight line-clamp-2 px-0.5">${resaltarPOS(it.nombre, q)}</h4>
           ${descCoincide ? `<p class="text-xs text-stone-400 line-clamp-2 mt-0.5 px-0.5">${resaltarPOS(it.desc, q)}</p>` : ''}
           <div class="mt-auto pt-1 px-0.5">
-            <span class="text-lg font-black text-yellow-400">$${(it.precio || 0).toLocaleString()}</span>
+            <span class="text-lg font-black text-yellow-400">$${(it.precio || 0).toLocaleString('es-CO')}</span>
           </div>
         </div>`;
       }).join('');
@@ -1004,7 +1005,7 @@
       resumen.classList.toggle('hidden', !nota);
       const subtotal = carritoPOS.reduce((a, b) => a + b.precio, 0);
       const desc = montoDescuentoPOS(subtotal);
-      document.getElementById('lbl-barra-descuento').innerText = desc ? `-$${desc.toLocaleString()}` : 'Descuento';
+      document.getElementById('lbl-barra-descuento').innerText = desc ? `-$${desc.toLocaleString('es-CO')}` : 'Descuento';
       document.getElementById('btn-barra-descuento').classList.toggle('border-green-500', Boolean(desc));
     }
 
@@ -1063,7 +1064,7 @@
             <input type="checkbox" data-nombre="${ex.nombre}" data-precio="${ex.precio}" onchange="recalcularModalPOS()" class="check-extra-pos w-4 h-4 accent-yellow-400 rounded">
             <span class="font-bold text-white text-xs sm:text-sm">${ex.nombre}</span>
           </span>
-          <span class="font-black text-yellow-400 text-xs sm:text-sm">+$${ex.precio.toLocaleString()}</span>
+          <span class="font-black text-yellow-400 text-xs sm:text-sm">+$${ex.precio.toLocaleString('es-CO')}</span>
         </label>
       `).join('');
 
@@ -1105,7 +1106,7 @@
       document.querySelectorAll('.check-extra-pos:checked').forEach(c => total += parseInt(c.dataset.precio));
       document.getElementById('modal-item-cantidad').innerText = cantidadModalPOS;
       document.getElementById('modal-item-cantidad-btn').innerText = cantidadModalPOS > 1 ? `${cantidadModalPOS} ` : '';
-      document.getElementById('modal-item-total').innerText = `$${(total * cantidadModalPOS).toLocaleString()}`;
+      document.getElementById('modal-item-total').innerText = `$${(total * cantidadModalPOS).toLocaleString('es-CO')}`;
     }
 
     function cerrarModalPersonalizar() {
@@ -1159,10 +1160,10 @@
             <div class="font-bold text-white text-[13px] leading-tight">${it.nombre}</div>
             ${it.extras && it.extras.length ? `<div class="text-[12px] text-yellow-400">+ ${it.extras.map(e => e.nombre).join(', ')}</div>` : ''}
             ${it.notas ? `<div class="text-[12px] text-stone-400 italic">* ${it.notas}</div>` : ''}
-            ${g.cantidad > 1 ? `<div class="text-[11px] text-stone-500">$${(it.precio || 0).toLocaleString()} c/u</div>` : ''}
+            ${g.cantidad > 1 ? `<div class="text-[11px] text-stone-500">$${(it.precio || 0).toLocaleString('es-CO')} c/u</div>` : ''}
           </div>
           <div class="flex flex-col items-end gap-0.5 flex-shrink-0">
-            <span class="font-black text-white text-[13px]">$${((it.precio || 0) * g.cantidad).toLocaleString()}</span>
+            <span class="font-black text-white text-[13px]">$${((it.precio || 0) * g.cantidad).toLocaleString('es-CO')}</span>
             ${g.cantidad > 1 ? `<button onclick="eliminarGrupoPOS(${ultimo})" class="text-red-400 hover:text-red-300 text-[11px] font-bold" title="Quitar todas">Quitar</button>` : ''}
           </div>
         </div>`;
@@ -1330,17 +1331,17 @@
       const total = totalActualPOS();
       const descuento = montoDescuentoPOS(subtotal);
 
-      document.getElementById('pos-subtotal').innerText = `$${subtotal.toLocaleString()}`;
-      document.getElementById('pos-total').innerText = `$${total.toLocaleString()}`;
+      document.getElementById('pos-subtotal').innerText = `$${subtotal.toLocaleString('es-CO')}`;
+      document.getElementById('pos-total').innerText = `$${total.toLocaleString('es-CO')}`;
       const conDescuento = Boolean(descuentoPOS) && metodoPagoActual !== 'Pauta';
       document.getElementById('pos-descuento-aplicado').classList.toggle('hidden', !conDescuento);
       document.getElementById('pos-descuento-form').classList.toggle('hidden', conDescuento || metodoPagoActual === 'Pauta');
       document.getElementById('pos-descuento-etiqueta').innerText = textoDescuentoPOS();
-      document.getElementById('pos-descuento').innerText = `-$${descuento.toLocaleString()}`;
+      document.getElementById('pos-descuento').innerText = `-$${descuento.toLocaleString('es-CO')}`;
       document.getElementById('pos-fila-descuento').classList.toggle('hidden', !conDescuento);
       document.getElementById('pos-fila-descuento-etiqueta').innerText = textoDescuentoPOS();
-      document.getElementById('pos-fila-descuento-monto').innerText = `-$${descuento.toLocaleString()}`;
-      document.getElementById('pos-total-boton').innerText = carritoPOS.length ? `$${total.toLocaleString()}` : '';
+      document.getElementById('pos-fila-descuento-monto').innerText = `-$${descuento.toLocaleString('es-CO')}`;
+      document.getElementById('pos-total-boton').innerText = carritoPOS.length ? `$${total.toLocaleString('es-CO')}` : '';
       actualizarBarraInferiorPOS();
       actualizarCambioPOS();
       pintarResumenDivididoPOS();
@@ -1529,7 +1530,20 @@
     // ==========================================
     // DESPACHO E IMPRESIÓN DEL TICKET POS       -->
     // ==========================================
+    let cobrandoPOS = false;
+    let envioPOS = { firma: '', clave: '' };
+
+    // Un doble clic en Cobrar registraba la venta dos veces
     async function despacharOrdenPOS() {
+      if (cobrandoPOS) return;
+      cobrandoPOS = true;
+      const btn = document.getElementById('btn-cobrar-pos');
+      btn.disabled = true; btn.classList.add('opacity-50');
+      try { await registrarVentaPOS(); }
+      finally { cobrandoPOS = false; btn.disabled = false; btn.classList.remove('opacity-50'); }
+    }
+
+    async function registrarVentaPOS() {
       if (carritoPOS.length === 0) return alert('La orden está vacía.');
 
       const nombre = document.getElementById('pos-cliente-nombre').value.trim() || 'Consumidor Final';
@@ -1581,6 +1595,12 @@
 
       if (pedidoEnEdicionPOS) return guardarEdicionPOS(pagaCon);
 
+      // Si se perdió la respuesta y se vuelve a cobrar lo mismo, el servidor reconoce la
+      // clave y no registra otra venta
+      const firma = JSON.stringify(payload);
+      if (envioPOS.firma !== firma) envioPOS = { firma, clave: `${Date.now()}-${Math.random().toString(36).slice(2)}` };
+      payload.claveEnvio = envioPOS.clave;
+
       try {
         const res = await fetch('/api/pedidos', {
           method: 'POST',
@@ -1595,6 +1615,7 @@
           imprimirTirillaTermica({ ...payload, subtotal: guardado.subtotal != null ? guardado.subtotal : payload.subtotal, descuento: guardado.descuento != null ? guardado.descuento : payload.descuento, total: guardado.total != null ? guardado.total : payload.total, metodoPago: guardado.metodoPago || payload.metodoPago, pagos: guardado.pagos, pagaCon: guardado.pagaCon, cambio: guardado.cambio, numero: data.numero, id: data.id, fecha: new Date().toLocaleDateString('es-CO'), hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
 
           // Limpiar orden
+          envioPOS = { firma: '', clave: '' };
           vaciarCarritoPOS();
           document.getElementById('pos-cliente-nombre').value = '';
           document.getElementById('pos-cliente-tel').value = '';
@@ -1606,6 +1627,10 @@
           setMetodoPagoPOS('Efectivo');
         } else {
           alert(data.error || 'No se pudo crear la orden.');
+          if (data.sinTurno) {
+            turnoActual = null;
+            document.getElementById('modal-apertura-caja').classList.remove('hidden');
+          }
         }
       } catch (err) {
         alert('Error despachando la orden.');
@@ -1738,12 +1763,14 @@
     }
 
     function puedeEditarPOS(p) {
-      return p && p.estado !== 'CANCELADO' && turnoActual && p.turnoId === turnoActual.id;
+      if (!p || p.estado === 'CANCELADO' || !turnoActual) return false;
+      if (p.turnoId) return p.turnoId === turnoActual.id;
+      return Number(p.timestamp) >= (turnoActual.desdeTs || turnoActual.aperturaTs); // menú web: por la hora
     }
 
     function desglosePedidoPOS(p) {
-      if (Array.isArray(p.pagos) && p.pagos.length > 1) return p.pagos;
       const t = String(p.metodoPago || '');
+      if (t.startsWith('Dividido: ') && Array.isArray(p.pagos) && p.pagos.length > 1) return p.pagos;
       if (t.startsWith('Dividido: ')) {
         const partes = t.slice(10).split(' + ').map(x => { const m = x.match(/^(.*) \$([\d.,]+)$/); return m ? { metodo: m[1].trim(), monto: Number(m[2].replace(/[.,]/g, '')) || 0 } : null; });
         if (partes.every(Boolean)) return partes;
@@ -1806,6 +1833,9 @@
       descuentoPOS = (Number(p.descuento) > 0 && !String(p.metodoPago || '').includes('Pauta'))
         ? { tipo: 'valor', valor: Number(p.descuento), detalle: p.descuentoDetalle || 'Descuento' }
         : null;
+      // "Descuento 10%": si cambian los productos, se vuelve a calcular el 10 %
+      const pctDesc = descuentoPOS && String(p.descuentoDetalle || '').match(/(\d+(?:[.,]\d+)?)\s*%/);
+      if (pctDesc) descuentoPOS = { tipo: 'porcentaje', valor: Number(pctDesc[1].replace(',', '.')), detalle: p.descuentoDetalle };
 
       // Forma de pago
       const partes = desglosePedidoPOS(p);
@@ -1948,7 +1978,7 @@
       const totalDia = validos.reduce((s, p) => s + (Number(p.total) || 0), 0) - comisionDia;
       const cancelados = delDia.length - validos.length;
       document.getElementById('hist-pos-resumen').innerHTML = `
-        <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3"><div class="text-[12px] text-stone-400 uppercase font-bold">Ventas del día</div><div class="text-lg font-black text-green-400">$${totalDia.toLocaleString('es-CO')}</div></div>
+        <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3"><div class="text-[12px] text-stone-400 uppercase font-bold">Ventas del día${comisionDia ? ' (sin comisión Rappi)' : ''}</div><div class="text-lg font-black text-green-400">$${totalDia.toLocaleString('es-CO')}</div></div>
         <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3"><div class="text-[12px] text-stone-400 uppercase font-bold">Pedidos</div><div class="text-lg font-black text-white">${validos.length}</div></div>
         <div class="bg-neutral-950 border border-stone-800 rounded-2xl p-3"><div class="text-[12px] text-stone-400 uppercase font-bold">Cancelados</div><div class="text-lg font-black text-red-400">${cancelados}</div></div>`;
 
@@ -2048,12 +2078,12 @@
       }
       document.getElementById('ticket-pagos-detalle').innerHTML = detalle;
 
-      document.getElementById('ticket-subtotal').innerText = `$${p.subtotal.toLocaleString()}`;
+      document.getElementById('ticket-subtotal').innerText = `$${p.subtotal.toLocaleString('es-CO')}`;
       const hayDescuento = Number(p.descuento) > 0 && !String(p.metodoPago || '').includes('Pauta');
       document.getElementById('ticket-box-descuento').style.display = hayDescuento ? '' : 'none';
       document.getElementById('ticket-lbl-descuento').innerText = (p.descuentoDetalle || 'Descuento') + ':';
-      document.getElementById('ticket-descuento').innerText = hayDescuento ? `-$${Number(p.descuento).toLocaleString()}` : '';
-      document.getElementById('ticket-total').innerText = `$${p.total.toLocaleString()}`;
+      document.getElementById('ticket-descuento').innerText = hayDescuento ? `-$${Number(p.descuento).toLocaleString('es-CO')}` : '';
+      document.getElementById('ticket-total').innerText = `$${p.total.toLocaleString('es-CO')}`;
       document.getElementById('ticket-nota-general').innerText = p.notaGeneral || '';
       document.getElementById('ticket-box-nota').style.display = p.notaGeneral ? '' : 'none';
 
@@ -2061,7 +2091,7 @@
         <div>
           <div class="flex justify-between font-bold">
             <span>${cantidad}x ${it.nombre}</span>
-            <span>$${((it.precio || 0) * cantidad).toLocaleString()}</span>
+            <span>$${((it.precio || 0) * cantidad).toLocaleString('es-CO')}</span>
           </div>
           ${it.extras && it.extras.length ? `
             <div class="text-[12px] pl-2 text-stone-800">

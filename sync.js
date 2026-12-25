@@ -20,7 +20,7 @@ const TIMEOUT_MS = 12 * 1000;
 const CLAVES_CONFIG = [
   'info', 'configPuntos', 'gastos', 'nomina', 'usuarios', 'clientesFrecuentes',
   'cupones', 'inventario', 'recetas', 'barrios', 'productos', 'extras', 'bebidas',
-  'historialTurnos'
+  'historialTurnos', 'turnoWeb'
 ];
 
 // Columnas sin las cuales se puede seguir sincronizando (si la tabla de la nube
@@ -36,7 +36,10 @@ const COLUMNAS_OPCIONALES = [
 // local = cómo está aquí, remoto = cómo está en la nube.
 // Lo que cambió solo en un lado se conserva; si ambos cambiaron lo mismo, gana lo local.
 // Sin base (primera conexión) se unen las dos versiones y, en conflicto, gana la nube.
-const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// La nube devuelve los campos en otro orden: se comparan los datos, no el orden
+const ordenado = v => Array.isArray(v) ? v.map(ordenado)
+  : (v && typeof v === 'object') ? Object.keys(v).sort().reduce((o, k) => { if (v[k] !== undefined) o[k] = ordenado(v[k]); return o; }, {}) : v;
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b) || JSON.stringify(ordenado(a)) === JSON.stringify(ordenado(b));
 const esObjeto = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const idDe = it => (esObjeto(it) ? (it.id ?? it.usuario ?? it.codigo ?? it.nombre ?? null) : null);
 const conIds = arr => Array.isArray(arr) && arr.length > 0 && arr.every(it => idDe(it) !== null);
@@ -372,10 +375,13 @@ function crearSync({ dataDir, getDB, guardarLocal, onPedidoNuevo, onPedidoActual
         onPedidoNuevo && onPedidoNuevo(remoto);
       } else if (!cola.pedidos.includes(remoto.id)) {
         // Sin cambios locales pendientes: se toma lo de la nube
-        const campos = ['estado', 'motivoCancelacion', 'items', 'metodoPago', 'subtotal', 'descuento', 'total', 'notaGeneral', 'editado', 'pagos'];
-        const distinto = campos.some(c => remoto[c] !== undefined && JSON.stringify(local[c]) !== JSON.stringify(remoto[c]));
+        const campos = ['estado', 'motivoCancelacion', 'modalidad', 'cliente', 'items', 'metodoPago', 'subtotal', 'descuento', 'total', 'notaGeneral', 'editado', 'pagos'];
+        // Dejó de estar dividido en otro equipo: aquí también se quitan las partes
+        const yaNoDividido = remoto.metodoPago !== undefined && !remoto.pagos && Array.isArray(local.pagos);
+        const distinto = yaNoDividido || campos.some(c => remoto[c] !== undefined && !igual(local[c], remoto[c]));
         if (distinto) {
           campos.forEach(c => { if (remoto[c] !== undefined) local[c] = remoto[c]; });
+          if (yaNoDividido) delete local.pagos;
           cambio = true;
           onPedidoActualizado && onPedidoActualizado(local);
         }

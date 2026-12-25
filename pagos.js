@@ -33,7 +33,9 @@ function desglose(pedido) {
   if (String(pedido.modalidad || '').toLowerCase().includes('rappi') && !/pauta/i.test(pedido.metodoPago || '')) {
     return [{ metodo: 'Rappi', monto: Number(pedido.total) || 0 }];
   }
-  if (Array.isArray(pedido.pagos) && pedido.pagos.length > 1) return pedido.pagos;
+  // Las partes solo cuentan si el pedido sigue dividido (al pasar a una sola forma de
+  // pago, otro equipo puede conservar la lista vieja y sumaría valores que ya no son)
+  if (String(pedido.metodoPago || '').startsWith(PREFIJO) && Array.isArray(pedido.pagos) && pedido.pagos.length > 1) return pedido.pagos;
   const leidos = leerTexto(pedido.metodoPago);
   if (leidos) return leidos;
   return [{ metodo: pedido.metodoPago || 'Efectivo', monto: Number(pedido.total) || 0 }];

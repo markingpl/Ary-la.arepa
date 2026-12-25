@@ -335,6 +335,19 @@
     let arepaSeleccionada = null;
     let pedidoCreadoId = null;
     let descuentoTotal = 0;
+    let cuponAplicado = null;
+
+    // El descuento se calcula siempre sobre lo que hay en el carrito en ese momento
+    function recalcularDescuento(subtotal) {
+      if (cuponAplicado) {
+        const v = Number(cuponAplicado.valor) || 0;
+        descuentoTotal = cuponAplicado.tipo === 'PORCENTAJE' ? Math.round(subtotal * v / 100) : v;
+      } else if (canjeoPuntosActivo) {
+        descuentoTotal = (DATA.configPuntos && Number(DATA.configPuntos.valorDescuentoCanje)) || 5000;
+      } else descuentoTotal = 0;
+      descuentoTotal = Math.min(descuentoTotal, subtotal);
+      return descuentoTotal;
+    }
     let canjeoPuntosActivo = false;
     let mesaDetectada = null;
 
@@ -473,7 +486,7 @@
             <div>
               <div class="flex sm:flex-col justify-between items-start sm:items-center gap-1 mb-1">
                 <h3 class="font-black text-base text-yellow-400 truncate w-full">${p.nombre}</h3>
-                <span class="bg-yellow-400 text-black px-2.5 py-0.5 rounded-lg font-black text-xs">$${p.precio.toLocaleString()}</span>
+                <span class="bg-yellow-400 text-black px-2.5 py-0.5 rounded-lg font-black text-xs">$${p.precio.toLocaleString('es-CO')}</span>
               </div>
               <p class="text-[13px] text-stone-300 leading-snug line-clamp-2 mt-0.5">${p.desc}</p>
             </div>
@@ -497,7 +510,7 @@
       document.getElementById('modal-img').src = arepaSeleccionada.img;
       document.getElementById('modal-titulo').innerText = arepaSeleccionada.nombre;
       document.getElementById('modal-desc').innerText = arepaSeleccionada.desc;
-      document.getElementById('modal-precio-base').innerText = `Precio base: $${arepaSeleccionada.precio.toLocaleString()}`;
+      document.getElementById('modal-precio-base').innerText = `Precio base: $${arepaSeleccionada.precio.toLocaleString('es-CO')}`;
       document.getElementById('modal-notas').value = '';
 
       // Lista de extras con letra grande y casillas amplias
@@ -507,7 +520,7 @@
             <input type="checkbox" data-precio="${ex.precio}" data-nombre="${ex.nombre}" onchange="recalcularModalPrecio()" class="extra-check w-5 h-5 accent-yellow-400 rounded cursor-pointer">
             <span class="font-bold text-white text-sm sm:text-base">${ex.nombre}</span>
           </span>
-          <span class="font-black text-yellow-400 text-sm sm:text-base">+$${ex.precio.toLocaleString()}</span>
+          <span class="font-black text-yellow-400 text-sm sm:text-base">+$${ex.precio.toLocaleString('es-CO')}</span>
         </label>
       `).join('');
 
@@ -518,7 +531,7 @@
     function recalcularModalPrecio() {
       let total = arepaSeleccionada.precio;
       document.querySelectorAll('.extra-check:checked').forEach(c => total += parseInt(c.dataset.precio));
-      document.getElementById('modal-precio-total').innerText = `$${total.toLocaleString()}`;
+      document.getElementById('modal-precio-total').innerText = `$${total.toLocaleString('es-CO')}`;
     }
 
     function cerrarModalProducto() { document.getElementById('modal-producto').classList.add('hidden'); }
@@ -548,7 +561,7 @@
         <div class="flex items-center justify-between bg-neutral-800 p-3 rounded-xl text-xs sm:text-sm">
           <div>
             <div class="font-black text-white">${b.nombre}</div>
-            <div class="text-yellow-400 font-bold">$${b.precio.toLocaleString()}</div>
+            <div class="text-yellow-400 font-bold">$${b.precio.toLocaleString('es-CO')}</div>
           </div>
           <button onclick="agregarBebida(${b.id})" class="bg-yellow-400 hover:bg-yellow-300 text-black px-3.5 py-1.5 rounded-lg font-black text-xs">Agregar</button>
         </div>
@@ -577,7 +590,7 @@
       b.classList.remove('hidden');
       document.getElementById('cart-count').innerText = carrito.length;
       const subtotal = carrito.reduce((acc, i) => acc + i.precio, 0);
-      document.getElementById('cart-total').innerText = `$${subtotal.toLocaleString()}`;
+      document.getElementById('cart-total').innerText = `$${subtotal.toLocaleString('es-CO')}`;
     }
 
     function abrirCheckout() {
@@ -592,7 +605,7 @@
             ${item.notas ? `<div class="text-[13px] text-yellow-200/90 font-medium">Nota: ${item.notas}</div>` : ''}
           </div>
           <div class="flex items-center gap-3">
-            <span class="font-black">$${item.precio.toLocaleString()}</span>
+            <span class="font-black">$${item.precio.toLocaleString('es-CO')}</span>
             <button onclick="eliminarItem(${idx})" class="text-red-400 font-bold px-1">✕</button>
           </div>
         </div>
@@ -640,9 +653,14 @@
       const data = await res.json();
 
       if (data.ok) {
-        descuentoTotal = data.descuento;
+        cuponAplicado = data.cupon;
+        if (canjeoPuntosActivo) { // un solo descuento por pedido: no se gastan los puntos
+          canjeoPuntosActivo = false;
+          document.getElementById('btn-canjear-puntos').innerText = 'Se usó el cupón';
+        }
+        recalcularDescuento(subtotal);
         msg.className = 'text-[13px] mt-1 font-bold text-green-400 block';
-        msg.innerText = `✓ Cupón aplicado: -$${descuentoTotal.toLocaleString()}`;
+        msg.innerText = `✓ Cupón aplicado: -$${descuentoTotal.toLocaleString('es-CO')}`;
         calcularTotales();
       } else {
         msg.className = 'text-[13px] mt-1 font-bold text-red-400 block';
@@ -667,7 +685,7 @@
 
           if (cliente.puntos >= cfg.puntosMinimosParaCanje) {
             lblStatus.innerText = `Tienes ${cliente.puntos} puntos. ¡Puedes canjear tu premio!`;
-            btnCanje.innerText = `Canjear -$${cfg.valorDescuentoCanje.toLocaleString()}`;
+            btnCanje.innerText = `Canjear -$${cfg.valorDescuentoCanje.toLocaleString('es-CO')}`;
             btnCanje.classList.remove('hidden');
           } else {
             lblStatus.innerText = `Tienes ${cliente.puntos} puntos. Te faltan ${cfg.puntosMinimosParaCanje - cliente.puntos} para tu premio.`;
@@ -679,8 +697,9 @@
 
     function canjearPuntosVIP() {
       const cfg = DATA.configPuntos || { valorDescuentoCanje: 5000 };
-      descuentoTotal = cfg.valorDescuentoCanje || 5000;
+      cuponAplicado = null;
       canjeoPuntosActivo = true;
+      document.getElementById('msg-cupon').innerText = '';
 
       const btn = document.getElementById('btn-canjear-puntos');
       btn.innerText = '✓ Descuento Aplicado';
@@ -692,21 +711,24 @@
     function calcularTotales() {
       const subtotal = carrito.reduce((acc, i) => acc + i.precio, 0);
       const envio = 0; // Sin cobro de domicilio
-      const total = Math.max(0, subtotal + envio - descuentoTotal);
+      const total = Math.max(0, subtotal + envio - recalcularDescuento(subtotal));
 
-      document.getElementById('res-subtotal').innerText = `$${subtotal.toLocaleString()}`;
-      document.getElementById('res-envio').innerText = `$${envio.toLocaleString()}`;
+      document.getElementById('res-subtotal').innerText = `$${subtotal.toLocaleString('es-CO')}`;
+      document.getElementById('res-envio').innerText = `$${envio.toLocaleString('es-CO')}`;
       
       const rowDesc = document.getElementById('row-descuento');
       if (descuentoTotal > 0) {
         rowDesc.classList.remove('hidden');
-        document.getElementById('res-descuento').innerText = `-$${descuentoTotal.toLocaleString()}`;
+        document.getElementById('res-descuento').innerText = `-$${descuentoTotal.toLocaleString('es-CO')}`;
       } else {
         rowDesc.classList.add('hidden');
       }
 
-      document.getElementById('res-total').innerText = `$${total.toLocaleString()}`;
+      document.getElementById('res-total').innerText = `$${total.toLocaleString('es-CO')}`;
     }
+
+    // La misma clave al reintentar el mismo pedido: el servidor no lo registra dos veces
+    let envioWeb = { firma: '', clave: '' };
 
     async function enviarPedidoFinal(forzarModoPrueba = false) {
       const btnEnviar = document.getElementById('btn-confirmar-pedido-final');
@@ -732,7 +754,7 @@
       const selBarrio = document.getElementById('cli-barrio');
       const subtotal = carrito.reduce((acc, i) => acc + i.precio, 0);
       const envio = 0; // Sin cobro de domicilio
-      const total = Math.max(0, subtotal + envio - descuentoTotal);
+      const total = Math.max(0, subtotal + envio - recalcularDescuento(subtotal));
 
       // Feedback visual
       btnEnviar.disabled = true;
@@ -752,9 +774,13 @@
         costoEnvio: envio,
         descuento: descuentoTotal,
         canjeoPuntos: canjeoPuntosActivo,
+        ...(cuponAplicado ? { cupon: cuponAplicado.codigo } : {}),
         total,
         modoPrueba: forzarModoPrueba
       };
+      const firma = JSON.stringify({ ...payload, modoPrueba: false });
+      if (envioWeb.firma !== firma) envioWeb = { firma, clave: `${Date.now()}-${Math.random().toString(36).slice(2)}` };
+      payload.claveEnvio = envioWeb.clave;
 
       try {
         const res = await fetch('/api/pedidos', {
@@ -767,11 +793,13 @@
 
         if (data.ok) {
           pedidoCreadoId = data.id;
+          envioWeb = { firma: '', clave: '' };
+          const totalFinal = Number(data.total) || 0; // el que registró el restaurante
           document.getElementById('vista-checkout').classList.add('hidden');
 
           if (metodoPago.includes('Bre-B') || metodoPago.includes('Nequi')) {
-            document.getElementById('nequi-monto-total').innerText = `$${total.toLocaleString()}`;
-            const mensajeWA = encodeURIComponent(`¡Hola Ary la arepa! Acabo de hacer el pedido ${data.numero} por $${total.toLocaleString()}. Aquí adjunto el comprobante.`);
+            document.getElementById('nequi-monto-total').innerText = `$${totalFinal.toLocaleString('es-CO')}`;
+            const mensajeWA = encodeURIComponent(`¡Hola Ary la arepa! Acabo de hacer el pedido ${data.numero} por $${totalFinal.toLocaleString('es-CO')}. Aquí adjunto el comprobante.`);
             document.getElementById('btn-whatsapp-comprobante').href = `https://wa.me/573215035691?text=${mensajeWA}`;
             document.getElementById('modal-pago-nequi').classList.remove('hidden');
           } else {
@@ -805,10 +833,10 @@
 
       const subtotal = carrito.reduce((acc, i) => acc + i.precio, 0);
       const envio = 0; // Sin cobro de domicilio
-      const total = Math.max(0, subtotal + envio - descuentoTotal);
+      const total = Math.max(0, subtotal + envio - recalcularDescuento(subtotal));
 
       if (metodoPago.includes('Bre-B') || metodoPago.includes('Nequi')) {
-        document.getElementById('nequi-monto-total').innerText = `$${total.toLocaleString()}`;
+        document.getElementById('nequi-monto-total').innerText = `$${total.toLocaleString('es-CO')}`;
         document.getElementById('modal-pago-nequi').classList.remove('hidden');
       } else {
         window.location.href = `/seguimiento.html?id=${id}`;

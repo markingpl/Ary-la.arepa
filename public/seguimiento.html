@@ -100,13 +100,13 @@
 
         document.getElementById('num-pedido').innerText = p.numero;
         document.getElementById('badge-tipo').innerText = p.modalidad;
-        document.getElementById('txt-total').innerText = `$${(p.total || 0).toLocaleString()}`;
+        document.getElementById('txt-total').innerText = `$${(p.total || 0).toLocaleString('es-CO')}`;
 
         document.getElementById('lista-items').innerHTML = (p.items || []).map(i => `
           <div class="border-b border-stone-900 pb-1.5 last:border-0">
             <div class="flex justify-between font-bold text-white">
               <span>${i.nombre}</span>
-              <span class="text-yellow-400">$${(i.precio || 0).toLocaleString()}</span>
+              <span class="text-yellow-400">$${(i.precio || 0).toLocaleString('es-CO')}</span>
             </div>
             ${i.extras && i.extras.length ? `
               <div class="text-[13px] text-stone-400 pl-2">

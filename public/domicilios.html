@@ -67,8 +67,8 @@
 
     // Pagos divididos: "Dividido: Efectivo $20.000 + Nequi / Bre-B $15.000" o la lista p.pagos
     function desglosePagos(p) {
-      if (Array.isArray(p.pagos) && p.pagos.length > 1) return p.pagos;
       const t = String(p.metodoPago || '');
+      if (t.startsWith('Dividido: ') && Array.isArray(p.pagos) && p.pagos.length > 1) return p.pagos;
       if (t.startsWith('Dividido: ')) {
         const partes = t.slice(10).split(' + ').map(x => { const m = x.match(/^(.*) \$([\d.,]+)$/); return m ? { metodo: m[1].trim(), monto: Number(m[2].replace(/[.,]/g, '')) || 0 } : null; });
         if (partes.every(Boolean)) return partes;
@@ -122,7 +122,7 @@
       const efectivoRecaudado = entregados
         .reduce((acc, p) => acc + efectivoDe(p), 0);
 
-      document.getElementById('txt-liquidacion-efectivo').innerText = `$${efectivoRecaudado.toLocaleString()}`;
+      document.getElementById('txt-liquidacion-efectivo').innerText = `$${efectivoRecaudado.toLocaleString('es-CO')}`;
       document.getElementById('txt-total-entregas-count').innerText = `${entregados.length} pedidos`;
 
       const listaAMostrar = tabActual === 'pendientes' ? porEntregar : entregados;
@@ -182,10 +182,10 @@
                 ${esEfectivo ? (dividido ? '💵 COBRAR EN EFECTIVO (resto ya pagado):' : '💵 COBRAR EN EFECTIVO:') : '📲 YA PAGADO (TRANSFERENCIA):'}
               </span>
               <span class="text-base font-black ${esEfectivo ? 'text-yellow-400' : 'text-blue-400'}">
-                $${(esEfectivo ? cobrarEfectivo : (p.total || 0)).toLocaleString()}
+                $${(esEfectivo ? cobrarEfectivo : (p.total || 0)).toLocaleString('es-CO')}
               </span>
             </div>
-            ${esEfectivo && cambio > 0 ? `<div class="text-[13px] font-bold text-amber-300 px-1">💰 Llevar cambio: $${cambio.toLocaleString()}</div>` : ''}
+            ${esEfectivo && cambio > 0 ? `<div class="text-[13px] font-bold text-amber-300 px-1">💰 Llevar cambio: $${cambio.toLocaleString('es-CO')}</div>` : ''}
 
             <!-- Botones de Acción para el Repartidor -->
             <div class="grid grid-cols-3 gap-2 pt-1 text-xs font-bold">
@@ -217,7 +217,7 @@
 
     function marcarPedidoEntregado(id, numero, total, metodo) {
       const mensajeConfirmacion = metodo === 'Efectivo' 
-        ? `¿Confirmas que entregaste la orden ${numero} y recibiste $${total.toLocaleString()} en efectivo?`
+        ? `¿Confirmas que entregaste la orden ${numero} y recibiste $${total.toLocaleString('es-CO')} en efectivo?`
         : `¿Confirmas que entregaste la orden ${numero}?`;
 
       if (!confirm(mensajeConfirmacion)) return;
